@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式下的窗口主题；真正的配色仍由 Compose 侧的 MaterialTheme / MiuixTheme 决定 -->
+    <style name="Theme.OBack" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ob_background_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

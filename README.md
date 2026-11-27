@@ -22,6 +22,9 @@ OBack 让手柄支持更贴近魅族 mBack 的交互：
 
 所有动作都可在设置页里改（含「不执行」），另有总开关、震动反馈、防误触、调试日志等开关。
 
+设置页提供 **Material 3 / Miuix 双主题引擎**：在「外观 → 设计风格」里一键切换，
+界面**即时重绘、无需重启**（见 [§5.1 设计风格双主题引擎](#51-设计风格双主题引擎)）。
+
 ---
 
 ## 2. 支持环境
@@ -31,7 +34,7 @@ OBack 让手柄支持更贴近魅族 mBack 的交互：
 | ROM | **ColorOS**（含 ColorOS 15/16 等基于 AOSP 的版本），非 ColorOS 自动跳过安装 Hook，空操作 |
 | 框架 | **LSPosed**（Zygisk 版），必须支持 **Xposed API 102** |
 | 权限 | Root（LSPosed 本身需要） |
-| Android 版本 | minSdk 26（Android 8.0）起；编译/目标 SDK **37**（libxposed API 102 的 AAR 元数据要求 compileSdk ≥ 37） |
+| Android 版本 | minSdk 26（Android 8.0）起；编译/目标 SDK **37**（`compileSdk 37` + `compileSdkMinor 2`；libxposed API 102 的 AAR 元数据要求 compileSdk ≥ 37，Miuix 0.9.5-rc01 要求 minor ≥ 2） |
 | 桌面/系统 UI | 仅使用系统 UI 进程（`com.android.systemui`）内的 ColorOS 专有类，不依赖 Launcher |
 
 > 非 ColorOS 设备上，`OplusNavigationHandle` 等类不存在，模块会记录
@@ -41,10 +44,11 @@ OBack 让手柄支持更贴近魅族 mBack 的交互：
 
 ## 3. 安装与启用
 
-1. **构建**（见 [§7 构建](#7-构建)）得到 `app/build/outputs/apk/debug/app-debug.apk`。
+1. **构建**（见 [§7 构建](#7-构建)）得到正式包 `app/build/outputs/apk/release/app-release.apk`
+   （或调试包 `app/build/outputs/apk/debug/app-debug.apk`）。
 2. **安装 APK**：
    ```bash
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   adb install -r app/build/outputs/apk/release/app-release.apk
    ```
 3. **在 LSPosed 中启用**：
    - 打开 LSPosed 管理器 → 「模块」→ 勾选 **OBack**；
@@ -142,10 +146,34 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_anti_misfire` | 防误触 | `true` | 严格命中区域；多点触控 / 通知栏展开 / 左右边缘侧滑时取消手势 |
 | `mback_prevent_touch_through` | 避免触摸穿透 | `true` | 点按手势条时不再穿透到下层界面（详见 §6.9）；关闭后恢复 ColorOS 原始行为 |
 | `mback_log` | 调试日志 | `false` | 输出 `OBack` TAG 的详细日志 |
+| `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
 > 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
 > 再执行单击动作；若把双击动作设为「不执行」，单击会立即生效（无延迟）。
 > 这也是与 coloros-mod（只有单击+长按）的主要差异点。
+
+### 5.1 设计风格（双主题引擎）
+
+设置页支持两套设计语言，可在**同一页面**里随时切换，**切换后立即重绘，无需重启 App 或 SystemUI**：
+
+| 风格 | 实现 | 组件库 |
+|------|------|--------|
+| **Material 3** | `androidx.compose.material3` 1.5.0（Material You 动态取色，API 31+） | `Scaffold` / `TopAppBar` / `ListItem` / `FilterChip` / `Switch` / `DropdownMenu` / `Slider` |
+| **Miuix** | `top.yukonga.miuix.kmp` 0.9.5-rc01 | `Scaffold` / `SmallTopAppBar` / `SmallTitle` / `SwitchPreference` / `RadioButtonPreference` / `OverlayDropdownPreference` / `SliderPreference` / `Card` |
+
+实现要点：
+
+- 主题状态是普通 Compose 状态（`ObSettingsState.themeStyle`），写在设备保护存储的
+  `SharedPreferences("settings")` 里，key = `oback_theme_style`；
+- 根 Composable `ObThemeRoot(state)` 按 `themeStyle` 在
+  `MaterialTheme { … }` 与 `MiuixTheme(controller = …) { … }` 之间切换，
+  两者各自提供完整的 `Scaffold` + 顶栏 + 列表，两套界面是**同构**的（分区、开关、下拉、滑杆一一对应）；
+- Miuix 侧用 `RadioButtonPreference` 选风格，MD3 侧用 `FilterChip` 选风格；
+- 切换时立刻写盘并通过三条通道下发（`publish()`），**设置项修改也是即时的**；
+- 深色模式跟随系统（MD3 用 `isSystemInDarkTheme()` + 动态色，Miuix 用 `ColorSchemeMode.System`）。
+
+> 主题引擎只影响**设置页**（模块 App）的外观；手势功能与 SystemUI 里的 Hook 完全无关，
+> 切主题不会影响手势行为。
 
 ---
 
@@ -198,20 +226,29 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 ## 7. 构建
 
 ```bash
-# 需要 JDK 17 及以上（实测 JDK 25 也能构建）与 Android SDK（compileSdk 37 / targetSdk 37）
+# 需要 JDK 17 及以上（实测 JDK 25 也能构建）与 Android SDK
+#   平台：platforms;android-37.2（Miuix 0.9.5-rc01 要求 compileSdkMinor ≥ 2）
 export JAVA_HOME=/path/to/jdk-21
 export ANDROID_HOME=$HOME/android-sdk
 export ANDROID_SDK_ROOT=$HOME/android-sdk
 
 cd oback
 ./gradlew :app:assembleDebug        # 调试包
-./gradlew :app:assembleRelease      # 发布包（需要 signing.properties）
+./gradlew :app:assembleRelease      # 正式发布包
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`、`app/build/outputs/apk/release/app-release.apk`。
+产物：
+
+| 变体 | 产物路径 | 大小 |
+|------|----------|------|
+| debug | `app/build/outputs/apk/debug/app-debug.apk` | ~3.5 MB |
+| **release** | `app/build/outputs/apk/release/app-release.apk` | ~11 MB（未混淆，便于复现与二次修改） |
 
 > 备注：AGP 9.x 已内置 Kotlin 支持，**不需要**再声明 `org.jetbrains.kotlin.android` 插件
 > （coloros-mod 同样只声明了 compose 插件）；字节码目标由 `compileOptions`（Java 17）决定。
+> 因为要用到 Compose 编译器插件，构建脚本额外声明了
+> `org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21` + `org.jetbrains.kotlin.plugin.compose:2.4.21`
+> （Miuix 0.9.5-rc01 由 Kotlin 2.4.21 编译，AGP 9.1 内置的 Kotlin 2.2.10 读不到它的元数据）。
 
 **签名**：发布包默认读取工程根目录的 `signing.properties`（模板见 `signing.properties.example`）：
 
@@ -222,7 +259,17 @@ keyAlias=oback
 keyPassword=***
 ```
 
-未提供时自动回退到 debug 签名（仅用于自测，发布请自备签名）。
+自签证书示例：
+
+```bash
+keytool -genkeypair -v -keystore oback-release.jks -alias oback \
+        -keyalg RSA -keysize 2048 -validity 10000
+```
+
+未提供 `signing.properties` 时自动回退到 **AGP 内置 debug 证书**（自签证书 CN=Android Debug），
+产出的 release 包**已签名、可直接安装**，但仅适合自测；对外发布请自备签名。
+> ⚠️ 用自签证书覆盖安装 debug 包会因签名不一致失败，需先卸载旧版本
+> （`adb uninstall io.github.haperwu.oback`）再装。
 
 ---
 
@@ -257,6 +304,14 @@ adb shell input swipe 540 2340 540 2200 200       # 上滑 >20dp → 取消，�
 # 5) 稳定性检查
 adb shell killall com.android.systemui
 adb logcat -d -s OBack AndroidRuntime | grep -i "fatal\|exception"
+
+# 6) 双主题切换验证（设置页）
+adb shell am start -n io.github.haperwu.oback/.ui.ConfigActivity
+#    在「外观 → 设计风格」点 Miuix → 界面应立即变成 Miuix 风格（无需重启）
+#    再点 Material 3 → 立即切回
+#    主题持久化验证：
+adb shell content query --uri content://io.github.haperwu.oback.settings/oback_theme_style
+#    期望 Row: 0 k=oback_theme_style, v=1   （1=Miuix, 0=MD3）
 ```
 
 真机实测日志（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）：
@@ -326,10 +381,16 @@ oback/
         ├── java/io/github/haperwu/oback/
         │   ├── OBackModule.kt          # 模块入口（Xposed API 102）
         │   ├── OBackApplication.kt     # 模块 App 侧：向框架下发远端配置
-        │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置
+        │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置、主题常量
+        │   │   ├── ObTheme.kt          # 主题样式常量（MD3 / Miuix）与配置 key
         │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透
-        │   └── ui/ConfigActivity.kt    # 配置界面
-        ├── res/                       # 资源（布局/字符串/主题/图标）
+        │   └── ui/                     # 配置界面（Compose 双主题）
+        │       ├── ConfigActivity.kt   # ComponentActivity + setContent { ObThemeRoot(state) }
+        │       ├── ThemeEngine.kt      # 主题根：MaterialTheme ↔ MiuixTheme 分发
+        │       ├── ObSettingsState.kt  # 配置状态模型（Compose State ↔ SharedPreferences）
+        │       ├── md3/Md3SettingsScreen.kt    # Material 3 版界面
+        │       └── miuix/MiuixSettingsScreen.kt # Miuix 版界面
+        ├── res/                       # 资源（字符串/主题/图标；界面布局由 Compose 生成）
         └── resources/META-INF/xposed/  # Xposed 模块描述文件
 ```
 
@@ -341,15 +402,15 @@ oback/
 |--------|-------------|-------|------|
 | Xposed 接入 | 自带 `XposedHelpers/XposedBridge` 兼容层（基于 libxposed API 102） | 直接使用 libxposed API 102（`XposedModule` + `XposedInterface.hook().intercept()`） | 代码更少、更贴近官方 API；行为等价 |
 | 动作模型 | 单击 + 长按 | 单击 + 双击 + 按压 + 长按 | 任务要求 |
-| 配置 UI | Compose + COUI | 原生 AppCompat 视图 | 降低构建依赖，构建更稳 |
+| 配置 UI | Compose + COUI | **Compose 双主题**：Material 3（`material3` 1.5.0）+ Miuix（`miuix` 0.9.5-rc01），设置页可即时切换 | 同为 Compose 技术栈；Miuix 无 COUI 依赖，Material You 动态取色体验更好 |
 | 配置下发 | 仅 ContentProvider（`content://…settings`） | **框架远端偏好**（`getRemotePreferences`）+ ContentProvider + 显式广播 三通道 | ColorOS 的 `OplusAppStartupManager` 会拦截后台拉起模块 App，Provider 通道在真机上取不到值 |
 | 水波纹浮层 | 有（`MBackSurface`） | 无（改用触感反馈） | 避免向系统 UI 插入 View，降低卡顿/崩溃风险 |
 | 多任务接管 | 有（`MBackRecentsHooks`，SDK≥37） | 无 | 依赖 Android 17 内部实现，风险高；用注入按键替代 |
 | 平板任务栏 | 有 | 无 | 手机优先 |
 | 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |
 | 双通道去重 | 靠 claim 机制（downTime 精确匹配） | claim + 80ms downTime 时间窗 | Android 16 两条通道的 downTime 可能相差 1~2ms |
-| 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 0`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；本机 SDK 平台目录名为 `android-37.0` |
-| Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | 同左 | AGP 9.0 起 `org.jetbrains.kotlin.android` 不再需要 |
+| 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 2`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；Miuix 0.9.5-rc01 要求 `compileSdkMinor ≥ 2`（SDK 平台目录名 `android-37.2`） |
+| Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | AGP 9 内置 Kotlin + 显式 `kotlin-gradle-plugin 2.4.21` + compose 插件 2.4.21 | Miuix 0.9.5-rc01 由 Kotlin 2.4.21 编译，AGP 9.1 内置的 Kotlin 2.2.10 无法读取其元数据 |
 
 Hook 点本身（类名、方法名、时机、参数、判定阈值）与 coloros-mod **保持一致**，
 详细对照见 [`docs/coloros-mod-mback-analysis.md`](docs/coloros-mod-mback-analysis.md)。

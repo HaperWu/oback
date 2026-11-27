@@ -7,11 +7,18 @@
     <string name="config_subtitle">ColorOS 手势条 mBack 增强模块（仅 ColorOS）</string>
 
     <!-- 分组 -->
+    <string name="section_appearance">外观</string>
     <string name="section_switch">总开关</string>
     <string name="section_action">动作配置</string>
     <string name="section_parameter">参数</string>
     <string name="section_other">其他</string>
     <string name="section_about">关于</string>
+
+    <!-- 外观 -->
+    <string name="label_theme_style">设计风格</string>
+    <string name="hint_theme_style">选择 Material 3 或 Miuix 风格，切换后立即生效，无需重启</string>
+    <string name="theme_md3">Material 3</string>
+    <string name="theme_miuix">Miuix</string>
 
     <!-- 开关 -->
     <string name="label_enabled">启用 mBack</string>

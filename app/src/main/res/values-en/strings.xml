@@ -5,11 +5,17 @@
     <string name="config_title">OBack Settings</string>
     <string name="config_subtitle">ColorOS gesture-bar mBack enhancement (ColorOS only)</string>
 
+    <string name="section_appearance">Appearance</string>
     <string name="section_switch">Master switch</string>
     <string name="section_action">Actions</string>
     <string name="section_parameter">Parameters</string>
     <string name="section_other">Misc</string>
     <string name="section_about">About</string>
+
+    <string name="label_theme_style">Design style</string>
+    <string name="hint_theme_style">Pick Material 3 or Miuix; the switch applies instantly without a restart</string>
+    <string name="theme_md3">Material 3</string>
+    <string name="theme_miuix">Miuix</string>
 
     <string name="label_enabled">Enable mBack</string>
     <string name="hint_enabled">When off, the module no longer intercepts any gesture and the system behaves normally</string>

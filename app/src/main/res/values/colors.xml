@@ -3,5 +3,7 @@
     <color name="ob_primary">#FF2A5A9E</color>
     <color name="ob_primary_dark">#FF1C3F72</color>
     <color name="ob_accent">#FF2A9E6B</color>
+    <color name="ob_background">#FFF7F9FC</color>
+    <color name="ob_background_dark">#FF101216</color>
     <color name="ic_launcher_background">#FF1C3F72</color>
 </resources>

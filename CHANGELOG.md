@@ -2,6 +2,50 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.2.0] - 2026-11-28
+
+### 新增
+
+- **MD3 / Miuix 双主题引擎**：设置页新增「外观 → 设计风格」，可在
+  **Material 3**（`androidx.compose.material3` 1.5.0，含 Material You 动态取色）与
+  **Miuix**（`top.yukonga.miuix.kmp` 0.9.5-rc01）之间切换，**切换后立即重绘，无需重启**。
+  - 新增 `core/ObTheme.kt`（主题常量与配置 key `oback_theme_style`）；
+  - 新增 `ui/ThemeEngine.kt`（根 Composable：按状态在 `MaterialTheme` 与 `MiuixTheme` 间分发）；
+  - 新增 `ui/ObSettingsState.kt`（配置状态模型，Compose State ↔ SharedPreferences 双向同步）；
+  - 新增 `ui/md3/Md3SettingsScreen.kt` 与 `ui/miuix/MiuixSettingsScreen.kt`
+    （两套**同构**界面：外观 / 总开关 / 动作配置 / 参数 / 关于）。
+  - `ui/ConfigActivity.kt` 改写为 `ComponentActivity + setContent { ObThemeRoot(state) }`。
+- **正式发布包**：`./gradlew :app:assembleRelease` 产出已签名的
+  `app/build/outputs/apk/release/app-release.apk`（无 `signing.properties` 时使用 AGP 内置
+  debug 证书，保证产物可安装；对外发布请自备签名）。
+
+### 变更
+
+- 配置界面从 **AppCompat 视图**全面迁移到 **Compose**（与 coloros-mod 同技术栈），
+  删除 `res/layout/activity_config.xml`，移除 `androidx.appcompat` 依赖。
+- 构建脚本：显式声明 `kotlin-gradle-plugin 2.4.21` + `org.jetbrains.kotlin.plugin.compose 2.4.21`，
+  `compileSdk 37` + `compileSdkMinor 2`（Miuix 0.9.5-rc01 的 AAR 元数据要求 minor ≥ 2）。
+- 版本号：`versionCode 2 → 3`，`versionName 1.1.0 → 1.2.0`。
+
+### 修复
+
+- 修复 Kotlin 2.4 新增严格检查导致的编译失败：
+  `core/ObSettingsProvider.kt` 的 `bundle.get(...)` 改为显式类型实参
+  （`arrayOf<Any>(k, ObConfig.toInt(v))`），消除 `TYPE_INTERSECTION_AS_REIFIED_ERROR`。
+- 修复设置状态类的属性 setter 与 `setXxx()` 函数重名导致的
+  `Platform declaration clash`（统一改为 `updateXxx()`）。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）
+
+- release 包安装成功，模块被 LSPosed 正常加载，**全部 Hook 安装成功**：
+  `hook ok: mback.handle.handleValidTouchEvent` / `mback.window.dispatchTouchEvent` /
+  `mback.nav.setWindowVisible` / `mback.navwindow.*` / `mback.navbar.onComputeInternalInsets`。
+- 设置页 MD3 渲染正常；点「Miuix」后**立即**切换为 Miuix 风格（截图验证，无需重启）。
+- Miuix 的 `OverlayDropdownPreference` 弹层正常（圆角弹层 + dim 背景），选中后
+  `content query` 校验 `mback_action_tap=3`；「恢复默认设置」后恢复为
+  `oback_theme_style=0` / `mback_action_tap=1` / `mback_enabled=1`。
+- 手势功能未受 UI 改版影响：`action=HOME kind=2`（按压 250ms）、`action=HOME kind=3`（长按 900ms）。
+
 ## [1.1.0] - 2026-11-28
 
 ### 新增
@@ -87,5 +131,6 @@
 - 不支持平板任务栏 mBack、coloros-mod 的水波纹浮层与多任务接管逻辑。
 - 编译/目标 SDK 为 37（与 coloros-mod 一致；libxposed AAR 元数据要求 compileSdk ≥ 37）。
 
+[1.2.0]: https://github.com/HaperWu/oback/releases/tag/v1.2.0
 [1.1.0]: https://github.com/HaperWu/oback/releases/tag/v1.1.0
 [1.0.0]: https://github.com/HaperWu/oback/releases/tag/v1.0.0

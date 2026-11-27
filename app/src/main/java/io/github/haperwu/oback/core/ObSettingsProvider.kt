@@ -41,11 +41,11 @@ class ObSettingsProvider : ContentProvider() {
         try {
             if (key.isNullOrEmpty() || key == ObConfig.KEY_ALL) {
                 for ((k, v) in all) {
-                    cursor.addRow(arrayOf(k, ObConfig.toInt(v)))
+                    cursor.addRow(arrayOf<Any>(k, ObConfig.toInt(v)))
                 }
             } else {
                 val value = all[key] ?: return cursor
-                cursor.addRow(arrayOf(key, ObConfig.toInt(value)))
+                cursor.addRow(arrayOf<Any>(key, ObConfig.toInt(value)))
             }
         } catch (t: Throwable) {
             ObLog.e("settings rows failed: $uri", t)

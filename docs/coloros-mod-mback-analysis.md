@@ -288,3 +288,47 @@ OBack 的开关只决定**是否接管手势动作**，不改变触摸分发。
 模块用 80ms 时间窗 + 最近手势 downTime 记忆去重，保证一次手势只触发一个动作。
 
 
+---
+
+## 9. 设置界面的双主题引擎（OBack 特有，coloros-mod 无对应项）
+
+coloros-mod 的配置页是 **Compose + COUI**（`com.oplusos:co-ui-kmp` 1.1.0）单风格实现；
+OBack 1.2.0 把配置页重写为 **Compose 双主题**，两套设计语言共用同一份状态模型。
+
+| 项 | Material 3 侧 | Miuix 侧 |
+|----|---------------|----------|
+| 主题根 | `androidx.compose.material3.MaterialTheme`（API 31+ 动态取色，低版本回落品牌色） | `top.yukonga.miuix.kmp.theme.MiuixTheme(controller = ThemeController(ColorSchemeMode.System))` |
+| 顶栏 | `TopAppBar` | `SmallTopAppBar` |
+| 分区标题 | `Text(typography.titleSmall)` | `SmallTitle` |
+| 风格选择 | `FilterChip` ×2 | `RadioButtonPreference` ×2 |
+| 开关行 | `ListItem` + `Switch` | `SwitchPreference` |
+| 动作下拉 | `ListItem` + `DropdownMenu` | `OverlayDropdownPreference`（弹层走 Miuix `Scaffold` 的 `popupHost`） |
+| 数值滑杆 | `ListItem` + `Slider` | `SliderPreference` |
+| 关于区 | 文本 | `Card` + `Text` |
+
+状态与持久化：
+
+- 状态对象 `ui/ObSettingsState.kt`（Compose `mutableIntStateOf` / `mutableStateOf`）
+  持有设备保护存储 `SharedPreferences("settings")` 的全部配置项；
+- 主题选择存于 key `oback_theme_style`（`0` = Material 3，`1` = Miuix），默认 `0`；
+- 根 Composable `ui/ThemeEngine.kt#ObThemeRoot(state)` 按 `state.themeStyle` 分发到
+  两个同构界面，**状态一变 Compose 立即重组**，因此切换是零延迟的、无需重启 App；
+- 任一设置项变更都会 `publish()`：写盘 → `ObConfig.notifyChanged()`（Provider 通知）
+  → `ObRemoteSettings.publishCurrent()`（框架远端偏好），三通道下发到 SystemUI。
+
+依赖与构建约束（与 coloros-mod 的差异来源）：
+
+| 依赖 | 版本 | 说明 |
+|------|------|------|
+| `top.yukonga.miuix.kmp:miuix-ui-android / miuix-preference-android / miuix-icons-android` | 0.9.5-rc01 | AAR 元数据要求 `minCompileSdk=37` + `minCompileMinorSdk=2` ⇒ 需 `compileSdk 37` + `compileSdkMinor 2`（SDK 平台目录 `android-37.2`） |
+| `androidx.compose.material3:material3` | 1.5.0 | MD3 稳定版 |
+| `androidx.activity:activity-compose` | 1.13.0 | `ComponentActivity.setContent` |
+| `org.jetbrains.kotlin:kotlin-gradle-plugin` + `org.jetbrains.kotlin.plugin.compose` | 2.4.21 | Miuix 由 Kotlin 2.4.21 编译；AGP 9.1 内置的 Kotlin 2.2.10 读不到其元数据，必须显式声明 |
+
+真机验证（release 包，ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）：
+
+- 设置页以 Material 3 渲染；点「Miuix」芯片后**立即**变为 Miuix 风格（截图对比确认）；
+- Miuix 下拉弹层正常弹出并可选中，选中后
+  `content query --uri content://io.github.haperwu.oback.settings/mback_action_tap` → `v=3`；
+- 「恢复默认设置」后 `oback_theme_style=0` / `mback_action_tap=1` / `mback_enabled=1`；
+- 主题切换不影响手势：`action=HOME kind=2`（按压 250ms）、`action=HOME kind=3`（长按 900ms）。
