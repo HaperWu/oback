@@ -235,6 +235,19 @@
             android:text="@string/hint_anti_misfire" />
 
         <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switch_prevent_touch_through"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/label_prevent_touch_through" />
+
+        <TextView
+            style="@style/TextAppearance.OBack.Hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/hint_prevent_touch_through" />
+
+        <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/switch_log"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

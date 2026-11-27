@@ -53,6 +53,9 @@ internal object MBackHooks {
         hookHandle(handleClass)
         hookFrame(classLoader)
         hookNavBarVisibility(classLoader)
+        // 「避免手势区域点击穿透」：把导航栏窗口改造成手势条区域的触摸目标
+        // （coloros-mod 的 FLAG_SLIPPERY + touchableRegion 机制在 ColorOS 16 上的适配）。
+        NavWindowTouchTargetHooks.hook(classLoader)
         if (Build.VERSION.SDK_INT >= 37) {
             hookMonitor(classLoader)
             hookInjector(classLoader)

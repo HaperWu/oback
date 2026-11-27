@@ -36,6 +36,8 @@
     <string name="hint_vibrate">Give haptic feedback when an action fires</string>
     <string name="label_anti_misfire">Anti-misfire</string>
     <string name="hint_anti_misfire">Strict hit area; cancels on multi-touch, shade expansion or edge swipes</string>
+    <string name="label_prevent_touch_through">Prevent touch-through</string>
+    <string name="hint_prevent_touch_through">Turns the navigation bar window into a real touch target so tapping the gesture bar never hits the app underneath</string>
     <string name="label_log">Debug log</string>
     <string name="hint_log">Emit verbose OBack logs (logcat -s OBack)</string>
 

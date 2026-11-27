@@ -235,3 +235,56 @@ OBack 的开关只决定**是否接管手势动作**，不改变触摸分发。
 
 → OBack 采用「远端偏好优先，Provider/广播兜底」的三通道方案，绕开 ColorOS 的后台拉起限制。
 
+## 8. 「避免手势区域点击穿透」：coloros-mod 的做法与 OBack 的 Android 16 适配
+
+### 8.1 coloros-mod 的三条机制
+
+| # | 机制 | 源码位置 | 说明 |
+|---|------|----------|------|
+| 1 | 摘掉导航栏窗口的 `FLAG_SLIPPERY` | `GestureHooks.java:287`（`1 << 29`）、`GestureTouchWindowState.updateFlag`(:527-536)、`syncGestureTouchWindow`(:395-417)、`hookGestureTouchWindow`(:419-503) | Hook `WindowManagerImpl.addView` / `WindowManagerGlobal.updateViewLayout`，把 `params.flags &= ~FLAG_SLIPPERY` 后用 `updateViewLayout` 下发 |
+| 2 | 插入手势带拦截层 `GestureBlockSurface` | `GestureHooks.java:1623-1658` | 一个 `setWillNotDraw(true)` 的 View 加到导航栏宿主 FrameLayout 的 index 0，`OnTouchListener` 返回 true 吃掉触摸并转交 mBack；激活条件 `isGestureBlockActive`(:969-974) |
+| 3 | 裁剪 `touchableRegion` | `GestureHooks.java:651-693`、:708-719 | Hook 导航栏的 `OnComputeInternalInsetsListener.onComputeInternalInsets`，把 `touchableRegion` 设为 `(0, topY, width, height)` 并 `setTouchableInsets(3)`；定位方式为 `NavigationBar.getDeclaredField("mOnComputeInternalInsetsListener").getType()` |
+
+开关：`XposedInit.java:221-222` `KEY_GESTURE_TOUCH_THROUGH_ENABLED = "gesture_touch_through_enabled"`，
+文案「避免手势区域点击穿透」/ "Prevent tap-through in gesture area"，默认 `false`（即默认防穿透）。
+
+### 8.2 ColorOS 16 / Android 16 上的实测差异
+
+1. **机制 1 不够**：只摘 `FLAG_SLIPPERY` 时导航栏窗口仍带 `FLAG_NOT_TOUCHABLE`，
+   且 `dumpsys window` 显示导航栏的 `tappableElement` InsetsSource 的 `frame=[0,0][0,0]`（空），
+   → 导航栏窗口根本不是触摸目标，触摸直接落到下层应用。
+2. **机制 2 收不到事件**：手势条触摸由 `SideGestureDetector` 的输入监听链路驱动，
+   `NavigationBarFrame.dispatchTouchEvent` 不参与；往导航栏窗口里插 View 拦不到这批触摸。
+3. **机制 3 的 API 变了**：Android 16 的 `ViewTreeObserver.InternalInsetsInfo` 已经
+   **删除** `setTouchableRegion(Rect)` 与 `setTouchableRegion(int,int,int,int)`，
+   只剩 `public final Region touchableRegion` 与包级 `int mTouchableInsets`；
+   而 ColorOS 的导航栏窗口 `fillx132`、手柄又不在这个窗口里，
+   用手柄坐标算出来的区域会落在窗口之外 → 交集为空 → 依然无效。
+   正确做法：把区域设成**导航栏窗口自身**（`0,0,width,height`），并清掉 `FLAG_NOT_TOUCHABLE`。
+
+### 8.3 OBack 的实现（`hook/NavWindowTouchTargetHooks.kt`）
+
+1. `hookWindowLayout`：Hook `WindowManagerImpl.addView` / `WindowManagerGlobal.updateViewLayout` /
+   `WindowManagerImpl.updateViewLayout`（BEFORE），记录原始 flags；
+   开启防穿透时 `flags = original and (FLAG_NOT_TOUCHABLE.inv() and FLAG_SLIPPERY.inv())`，
+   关闭时恢复原值并 `updateViewLayout` 下发。
+2. `hookSetSlippery` / `hookOplusUpdateSlippery`：`NavigationBarView.setSlippery`、
+   `com.oplusos.systemui.navigationbar.OplusNavigationBarView.updateSlippery` 之后再清一次 flag。
+3. `hookInsetsListener`：反射 `com.android.systemui.navigationbar.views.NavigationBar` 的
+   `mOnComputeInternalInsetsListener` 字段（本机类型是 `NavigationBar$$ExternalSyntheticLambda10`），
+   Hook 其 `onComputeInternalInsets(ViewTreeObserver$InternalInsetsInfo)`，
+   直接改写 `touchableRegion`（`Region.set(l,t,r,b)`）与 `mTouchableInsets = 3`。
+   > 另有 `WindowInsets.Builder.setTouchableRegion(...)` 的新 API 形态作为兼容分支。
+4. `gestureBand()` 取导航栏窗口自身尺寸（`(0,0,w,h)`），而不是手柄坐标 —— 见 8.2 第 3 条。
+
+### 8.4 实测结论
+
+| 场景 | 下层 Activity 是否收到手势条 DOWN/UP | 模块动作 | 系统上滑回桌面 |
+|------|-------------------------------------|----------|----------------|
+| 防穿透 **开** | ❌ 不再收到 | ✅ 正常触发一次 | ✅ 正常（焦点切到 Launcher） |
+| 防穿透 **关** | ✅ 收到（ColorOS 原始行为） | ✅ 正常触发一次 | ✅ 正常 |
+
+副作用：开启后 **HANDLE 与 WINDOW 两条通道会同时收到同一笔触摸**（downTime 相差 1~2ms），
+模块用 80ms 时间窗 + 最近手势 downTime 记忆去重，保证一次手势只触发一个动作。
+
+

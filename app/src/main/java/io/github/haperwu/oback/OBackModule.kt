@@ -3,6 +3,7 @@ package io.github.haperwu.oback
 import io.github.haperwu.oback.core.ObLog
 import io.github.haperwu.oback.core.ObSettingsClient
 import io.github.haperwu.oback.hook.MBackHooks
+import io.github.haperwu.oback.hook.NavWindowTouchTargetHooks
 import io.github.haperwu.oback.hook.ObHook
 import io.github.haperwu.oback.hook.QuickBackBypass
 import io.github.libxposed.api.XposedModule
@@ -51,6 +52,8 @@ class OBackModule : XposedModule() {
         MBackHooks.hookSystemUi(classLoader)
         // 配置读取只对真正需要它的进程启动（system_server 里没有 ContentProvider 客户端）。
         ObSettingsClient.start()
+        // 「避免手势区域点击穿透」开关变化时，重新下发导航栏窗口的触摸区域设置。
+        NavWindowTouchTargetHooks.startWatcher()
     }
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {

@@ -30,6 +30,7 @@ class ConfigActivity : AppCompatActivity() {
     private lateinit var switchEnabled: SwitchCompat
     private lateinit var switchVibrate: SwitchCompat
     private lateinit var switchAntiMisfire: SwitchCompat
+    private lateinit var switchPreventTouchThrough: SwitchCompat
     private lateinit var switchLog: SwitchCompat
 
     private lateinit var spinnerTap: AppCompatSpinner
@@ -54,6 +55,7 @@ class ConfigActivity : AppCompatActivity() {
         switchEnabled = findViewById(R.id.switch_enabled)
         switchVibrate = findViewById(R.id.switch_vibrate)
         switchAntiMisfire = findViewById(R.id.switch_anti_misfire)
+        switchPreventTouchThrough = findViewById(R.id.switch_prevent_touch_through)
         switchLog = findViewById(R.id.switch_log)
 
         spinnerTap = findViewById(R.id.spinner_tap)
@@ -109,6 +111,11 @@ class ConfigActivity : AppCompatActivity() {
         switchVibrate.isChecked = ObConfig.readBool(prefs, ObConfig.KEY_VIBRATE, ObConfig.DEFAULT_VIBRATE)
         switchAntiMisfire.isChecked =
             ObConfig.readBool(prefs, ObConfig.KEY_ANTI_MISFIRE, ObConfig.DEFAULT_ANTI_MISFIRE)
+        switchPreventTouchThrough.isChecked = ObConfig.readBool(
+            prefs,
+            ObConfig.KEY_PREVENT_TOUCH_THROUGH,
+            ObConfig.DEFAULT_PREVENT_TOUCH_THROUGH
+        )
         switchLog.isChecked = ObConfig.readBool(prefs, ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
 
         spinnerTap.setSelection(
@@ -156,6 +163,9 @@ class ConfigActivity : AppCompatActivity() {
         }
         switchAntiMisfire.setOnCheckedChangeListener { _, checked ->
             if (!binding) save { putBoolean(ObConfig.KEY_ANTI_MISFIRE, checked) }
+        }
+        switchPreventTouchThrough.setOnCheckedChangeListener { _, checked ->
+            if (!binding) save { putBoolean(ObConfig.KEY_PREVENT_TOUCH_THROUGH, checked) }
         }
         switchLog.setOnCheckedChangeListener { _, checked ->
             if (!binding) save { putBoolean(ObConfig.KEY_LOG, checked) }
@@ -229,6 +239,10 @@ class ConfigActivity : AppCompatActivity() {
             .putInt(ObConfig.KEY_BAND_PADDING, ObConfig.DEFAULT_BAND_PADDING)
             .putBoolean(ObConfig.KEY_VIBRATE, ObConfig.DEFAULT_VIBRATE)
             .putBoolean(ObConfig.KEY_ANTI_MISFIRE, ObConfig.DEFAULT_ANTI_MISFIRE)
+            .putBoolean(
+                ObConfig.KEY_PREVENT_TOUCH_THROUGH,
+                ObConfig.DEFAULT_PREVENT_TOUCH_THROUGH
+            )
             .putBoolean(ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
             .apply()
         publish()

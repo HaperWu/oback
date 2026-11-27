@@ -2,7 +2,9 @@ package io.github.haperwu.oback.hook
 
 import android.view.View
 import android.view.ViewGroup
+import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObReflect
+import io.github.haperwu.oback.core.ObSettingsClient
 
 /**
  * SystemUI 视图树辅助方法。
@@ -98,5 +100,16 @@ internal object MBackViews {
         handle.isAttachedToWindow && handle.isShown && handle.windowVisibility == View.VISIBLE
     } catch (t: Throwable) {
         false
+    }
+
+    /** 手势命中区域在左右两侧的额外容差（px）。 */
+    fun bandPaddingPx(): Int {
+        val dp = ObSettingsClient.int(ObConfig.KEY_BAND_PADDING, ObConfig.DEFAULT_BAND_PADDING)
+        val density = try {
+            cachedHandle?.resources?.displayMetrics?.density ?: 3f
+        } catch (t: Throwable) {
+            3f
+        }
+        return kotlin.math.round(dp * density).toInt()
     }
 }

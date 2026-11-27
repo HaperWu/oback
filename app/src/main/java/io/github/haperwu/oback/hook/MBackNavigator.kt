@@ -66,11 +66,7 @@ internal object MBackNavigator {
      */
     private fun injectKey(handle: View, keyCode: Int, mBackMarker: Boolean): Boolean {
         return try {
-            val clazz = try {
-                Class.forName("android.hardware.input.InputManagerGlobal")
-            } catch (t: Throwable) {
-                Class.forName("android.hardware.input.InputManager")
-            }
+            val clazz = inputManagerClass() ?: return false
             val instance = clazz.getMethod("getInstance").invoke(null)
             val inject = clazz.getMethod(
                 "injectInputEvent",
@@ -127,6 +123,24 @@ internal object MBackNavigator {
             method.invoke(event, displayId)
         } catch (t: Throwable) {
             // 忽略
+        }
+    }
+
+    /**
+     * 取得可以注入输入事件的 InputManager。
+     *
+     * 优先 `InputManagerGlobal`（系统级注入，SystemUI 进程可用），
+     * 回退到普通的 `InputManager`。
+     */
+    private fun inputManagerClass(): Class<*>? {
+        return try {
+            Class.forName("android.hardware.input.InputManagerGlobal")
+        } catch (t: Throwable) {
+            try {
+                Class.forName("android.hardware.input.InputManager")
+            } catch (ignored: Throwable) {
+                null
+            }
         }
     }
 

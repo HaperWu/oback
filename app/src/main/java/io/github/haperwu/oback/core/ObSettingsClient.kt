@@ -33,6 +33,9 @@ internal object ObSettingsClient {
     private val started = AtomicBoolean(false)
     private val remoteListenerRegistered = AtomicBoolean(false)
 
+    /** 设置变化回调（Hook 层用它把新配置重新下发到系统窗口）。 */
+    private val changeListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
     @Volatile
     private var loaded = false
 
@@ -184,6 +187,18 @@ internal object ObSettingsClient {
         } else {
             ObLog.v("settings reloaded from $source: " + map.size + " keys")
         }
+        for (listener in changeListeners) {
+            try {
+                listener()
+            } catch (t: Throwable) {
+                ObLog.w("settings change listener failed", t)
+            }
+        }
+    }
+
+    /** 注册设置变化回调。 */
+    fun addChangeListener(listener: () -> Unit) {
+        changeListeners.add(listener)
     }
 
     fun isLoaded(): Boolean = loaded

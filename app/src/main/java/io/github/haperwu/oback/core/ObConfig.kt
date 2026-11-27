@@ -71,6 +71,14 @@ object ObConfig {
     /** 防误触（严格命中区域 + 多点触控取消）。 */
     const val KEY_ANTI_MISFIRE = "mback_anti_misfire"
 
+    /**
+     * 避免手势条触摸穿透到下层界面。
+     *
+     * 对应 coloros-mod 的 `gesture_touch_through_enabled`（那边是「允许穿透」，
+     * 默认 false；这里语义取反为「阻止穿透」，默认 true）。
+     */
+    const val KEY_PREVENT_TOUCH_THROUGH = "mback_prevent_touch_through"
+
     /** 详细日志。 */
     const val KEY_LOG = "mback_log"
 
@@ -93,6 +101,7 @@ object ObConfig {
     const val DEFAULT_BAND_PADDING = 8
     const val DEFAULT_VIBRATE = true
     const val DEFAULT_ANTI_MISFIRE = true
+    const val DEFAULT_PREVENT_TOUCH_THROUGH = true
     const val DEFAULT_LOG = false
 
     /**

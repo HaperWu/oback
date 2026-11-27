@@ -42,6 +42,12 @@ internal object MBackEngine {
     /** 防误触：屏幕左右边缘的保留宽度（dp），ColorOS 侧滑手势区。 */
     private const val EDGE_GUARD_DP = 24f
 
+    /** 最近一次登记的手势 downTime，用于跨通道去重。 */
+    private var lastGestureDownTime = 0L
+
+    /** 两条通道（HANDLE 输入监听 / WINDOW 视图派发）去重的时间窗。 */
+    private const val DUPLICATE_DOWN_WINDOW_MS = 80L
+
     private class Gesture(
         val downTime: Long,
         val handle: View,
@@ -174,12 +180,21 @@ internal object MBackEngine {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (gestures.containsKey(downTime)) return
+                // 同一笔触摸可能同时从 HANDLE（输入监听）与 WINDOW（视图派发）两条通道进来，
+                // 两条通道的 downTime 可能相差 1~2ms，这里按时间窗去重，避免动作触发两次。
+                if (gestures.values.any { abs(it.downTime - downTime) <= DUPLICATE_DOWN_WINDOW_MS }) return
+                // 上一次手势可能已经在 UP 时被移除，这里再按 downTime 记忆一次，
+                // 防止同一次触摸从另一条通道再登记一遍（否则会被当成双击）。
+                if (lastGestureDownTime != 0L &&
+                    abs(lastGestureDownTime - downTime) <= DUPLICATE_DOWN_WINDOW_MS
+                ) return
                 if (!enabled()) return
                 if (!MBackViews.isHandleVisible(handle)) return
                 if (!inBand(handle, event)) return
                 if (!passesSafety(handle, event)) return
                 val g = Gesture(downTime, handle, source, event.rawX, event.rawY)
                 gestures[downTime] = g
+                lastGestureDownTime = downTime
                 MBackClaims.claim(downTime, MBackClaims.SOURCE_WINDOW)
                 if (source == Source.HANDLE) MBackClaims.claim(downTime, MBackClaims.SOURCE_HANDLE)
                 if (source == Source.MONITOR) MBackClaims.claim(downTime, MBackClaims.SOURCE_MONITOR)
@@ -228,7 +243,11 @@ internal object MBackEngine {
             }
 
             MotionEvent.ACTION_CANCEL -> {
-                gestures.remove(downTime)?.let { cancelLongPress(it) }
+                val g = gestures.remove(downTime)
+                if (g != null) {
+                    cancelLongPress(g)
+                    ObLog.v("gesture cancelled by system")
+                }
                 MBackClaims.release(downTime)
             }
 

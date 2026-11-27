@@ -140,6 +140,7 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_band_padding_dp` | 命中区域容差 | `8` dp | 0~24，步进 2。手势条左右额外允许的容差 |
 | `mback_vibrate` | 震动反馈 | `true` | 动作触发时给出触感反馈 |
 | `mback_anti_misfire` | 防误触 | `true` | 严格命中区域；多点触控 / 通知栏展开 / 左右边缘侧滑时取消手势 |
+| `mback_prevent_touch_through` | 避免触摸穿透 | `true` | 点按手势条时不再穿透到下层界面（详见 §6.9）；关闭后恢复 ColorOS 原始行为 |
 | `mback_log` | 调试日志 | `false` | 输出 `OBack` TAG 的详细日志 |
 
 > 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
@@ -169,16 +170,27 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
    `OplusNavigationHandle` 是纯自绘 View（**没有** `onTouchEvent`、也没有 `onAttachedToWindow`），
    其 `handleValidTouchEvent` 的唯一调用点在 `SideGestureDetector$$ExternalSyntheticLambda1.f$1.run()`
    → `SideGestureDetector.onMotionEventImpl(MotionEvent)` 的输入监听链路上。
-   因此 **View 派发通道**（`NavigationBarFrame.dispatchTouchEvent`，coloros-mod 的 WINDOW 通道）
-   在 ColorOS 16 上**收不到手柄事件**（真机日志里 source 始终是 `HANDLE`）。
-   OBack 与 coloros-mod 一样，真正生效的拦截点是 `handleValidTouchEvent`；
-   派发通道只作为兜底保留（未来 ColorOS 版本若改为 View 派发即可自动接管）。
-9. **手势区触摸会"穿透"到下层应用 —— 这是 ColorOS 本身的行为，不是模块引入的**。
-   真机对照实验（模块关闭 / 动作=不执行 / 动作=返回 三组）显示下层 Activity 在三种情况下
-   都收到了 `DOWN/UP`（见设置页 `app touch action=0 x=540.0 y=2340.0` 日志）。
-   关闭模块总开关时行为与原生完全一致。
-10. **配置页的滑杆会被手势点按改动**：ColorOS 手势区不消费触摸，点在设置页的 `SeekBar` 上
-    会改变数值（点按位置 → progress）。做手势测试时请**回到桌面再测**，不要在设置页上测。
+   因此在**未开启防穿透**时，**View 派发通道**（`NavigationBarFrame.dispatchTouchEvent`，
+   coloros-mod 的 WINDOW 通道）收不到手柄事件（真机日志里 source 始终是 `HANDLE`）。
+   开启「避免触摸穿透」后导航栏窗口变成真实触摸目标，**两条通道同时收到同一笔触摸**
+   （source 会同时出现 `HANDLE` 与 `WINDOW`），模块按 80ms 时间窗去重，保证动作只触发一次。
+9. **「避免触摸穿透」（`mback_prevent_touch_through`，默认开启）**：
+   ColorOS 手势模式下导航栏窗口带 `FLAG_NOT_TOUCHABLE` 且**可触摸区域为空**，
+   所以点按手势条时触摸会直接落到下层应用（ColorOS 自身行为，非模块引入）。
+   OBack 复刻 coloros-mod 的「避免手势区域点击穿透」思路，并针对 Android 16 做了适配：
+   1) 清掉导航栏窗口的 `FLAG_NOT_TOUCHABLE` 与 `FLAG_SLIPPERY`；
+   2) Hook `com.android.systemui.navigationbar.views.NavigationBar` 的
+      `mOnComputeInternalInsetsListener`（`NavigationBar$$ExternalSyntheticLambda10`），
+      在 `onComputeInternalInsets` 里把 `ViewTreeObserver.InternalInsetsInfo` 的
+      `touchableRegion`（Android 16 已移除 `setTouchableRegion(...)`，改为直接写 `Region` 字段）
+      与 `mTouchableInsets` 改成手势条区域；
+   3) 导航栏窗口因此成为真实触摸目标，点按手势条不再落到下层应用，
+      同时系统的「上滑回桌面」与模块的四类手势都保持正常。
+   > 实测：开启后下层 Activity 完全收不到手势条上的 `DOWN/UP`；
+   > 关闭该开关（或总开关）后立刻恢复 ColorOS 原始行为。
+10. **配置页的滑杆会被手势点按改动**：点按落在设置页 `SeekBar` 上会改变数值
+    （点按位置 → progress）。做手势测试时请**回到桌面再测**，不要在设置页上测；
+    开启「避免触摸穿透」后该现象也会消失。
 11. 配置读取失败（三种通道都拿不到）时退回内置默认值，最多约 5 秒后重试。
 
 ---
@@ -313,8 +325,9 @@ oback/
         ├── AndroidManifest.xml
         ├── java/io/github/haperwu/oback/
         │   ├── OBackModule.kt          # 模块入口（Xposed API 102）
-        │   ├── core/                   # 日志、配置、Provider、反射工具
-        │   ├── hook/                   # Hook 安装与手势状态机
+        │   ├── OBackApplication.kt     # 模块 App 侧：向框架下发远端配置
+        │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置
+        │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透
         │   └── ui/ConfigActivity.kt    # 配置界面
         ├── res/                       # 资源（布局/字符串/主题/图标）
         └── resources/META-INF/xposed/  # Xposed 模块描述文件
@@ -333,15 +346,18 @@ oback/
 | 水波纹浮层 | 有（`MBackSurface`） | 无（改用触感反馈） | 避免向系统 UI 插入 View，降低卡顿/崩溃风险 |
 | 多任务接管 | 有（`MBackRecentsHooks`，SDK≥37） | 无 | 依赖 Android 17 内部实现，风险高；用注入按键替代 |
 | 平板任务栏 | 有 | 无 | 手机优先 |
+| 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |
+| 双通道去重 | 靠 claim 机制（downTime 精确匹配） | claim + 80ms downTime 时间窗 | Android 16 两条通道的 downTime 可能相差 1~2ms |
 | 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 0`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；本机 SDK 平台目录名为 `android-37.0` |
 | Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | 同左 | AGP 9.0 起 `org.jetbrains.kotlin.android` 不再需要 |
 
 Hook 点本身（类名、方法名、时机、参数、判定阈值）与 coloros-mod **保持一致**，
 详细对照见 [`docs/coloros-mod-mback-analysis.md`](docs/coloros-mod-mback-analysis.md)。
-唯一的行为差异来自系统版本：ColorOS 16(SDK 36) 上只有手柄通道
+行为差异只来自系统版本：ColorOS 16(SDK 36) 上未开启防穿透时只有手柄通道
 （`OplusNavigationHandle.handleValidTouchEvent`）能收到手柄事件，
-coloros-mod 的派发通道（`NavigationBarFrame.dispatchTouchEvent`）同样收不到
-（两者在该机型上的实际表现一致）。
+coloros-mod 的派发通道（`NavigationBarFrame.dispatchTouchEvent`）同样收不到；
+开启防穿透后导航栏窗口变成真实触摸目标，两条通道都会收到事件，
+模块按 80ms 时间窗去重，保证一次手势只触发一个动作。
 
 ---
 

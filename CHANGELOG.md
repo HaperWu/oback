@@ -2,6 +2,42 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.1.0] - 2026-11-28
+
+### 新增
+
+- **「避免触摸穿透」**（配置项 `mback_prevent_touch_through`，默认开启），对应 coloros-mod 的
+  「避免手势区域点击穿透」：
+  - 新增 `hook/NavWindowTouchTargetHooks.kt`：
+    1. Hook `WindowManagerImpl.addView` / `WindowManagerGlobal.updateViewLayout`，
+       清掉导航栏窗口的 `FLAG_NOT_TOUCHABLE`（0x20）与 `FLAG_SLIPPERY`（0x20000000）；
+    2. Hook `NavigationBarView.setSlippery` / `OplusNavigationBarView.updateSlippery`，
+       在原生重新设置窗口属性后再次清除并用 `updateViewLayout` 下发；
+    3. Hook `com.android.systemui.navigationbar.views.NavigationBar` 的
+       `mOnComputeInternalInsetsListener`（`NavigationBar$$ExternalSyntheticLambda10`），
+       在 `onComputeInternalInsets` 中把 `ViewTreeObserver.InternalInsetsInfo` 的
+       `touchableRegion`（Android 16 已移除 setter，直接改写 `Region` 字段）与
+       `mTouchableInsets` 设为手势条区域。
+  - 效果：导航栏窗口成为真实触摸目标，点按手势条不再穿透到下层应用；
+    系统的「上滑回桌面」与模块的四类手势都保持正常。
+- 配置页新增「避免触摸穿透」开关（中英文文案同步更新）。
+
+### 修复
+
+- 修复同一次触摸同时从 **HANDLE（输入监听）** 与 **WINDOW（视图派发）** 两条通道进入时
+  动作被触发两次的问题（两条通道的 downTime 可能相差 1~2ms）：
+  新增 80ms downTime 时间窗去重 + 最近一次手势 downTime 记忆。
+- 修复导航栏 insets 回调高频触发时日志刷屏的问题（触摸区域日志按值去重）。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）
+
+- 开启防穿透：下层 Activity **完全收不到**手势条上的 `DOWN/UP`；
+  关闭防穿透：立刻恢复 ColorOS 原始穿透行为（无需重启 SystemUI，改配置即时生效）。
+- 四类手势实测：单击 → `action=BACK kind=0`；双击 → `action=HOME kind=1`；
+  按压 250ms → `action=HOME kind=2`；长按 900ms → `action=HOME kind=3`；每次只触发一个动作。
+- 原生「上滑回桌面」在开启防穿透后依旧可用（焦点由应用切到 Launcher）。
+- 总开关关闭后不产生任何 `action=` 日志。
+
 ## [1.0.0] - 2026-11-27
 
 首个公开版本。
