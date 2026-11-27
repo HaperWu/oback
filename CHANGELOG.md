@@ -87,4 +87,5 @@
 - 不支持平板任务栏 mBack、coloros-mod 的水波纹浮层与多任务接管逻辑。
 - 编译/目标 SDK 为 37（与 coloros-mod 一致；libxposed AAR 元数据要求 compileSdk ≥ 37）。
 
+[1.1.0]: https://github.com/HaperWu/oback/releases/tag/v1.1.0
 [1.0.0]: https://github.com/HaperWu/oback/releases/tag/v1.0.0
