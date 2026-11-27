@@ -1,0 +1,351 @@
+# OBack
+
+> ColorOS 手势条「mBack」增强模块 —— 轻触返回、按压/双击回桌面、长按自定义动作。
+> 基于 **Xposed API 102（libxposed）**，**仅面向 ColorOS**。
+
+OBack 复刻了参考工程 `coloros-mod` 的 mBack 实现：接管 ColorOS 系统 UI 里的手势条（导航条手柄），
+把原本「点手柄=返回、往上滑=回桌面」的交互扩展成可配置的四类动作。
+
+---
+
+## 1. 用途
+
+在 ColorOS 上，手势条（小白条）默认只支持：点按手柄 = 返回、从底部上滑 = 回桌面。
+OBack 让手柄支持更贴近魅族 mBack 的交互：
+
+| 手势 | 默认动作 | 说明 |
+|------|----------|------|
+| 轻触（单击）手势条 | **返回** | 与 coloros-mod 默认行为一致 |
+| 双击手势条 | **回桌面** | 双击判定窗口内第二次点按触发 |
+| 按压手势条（短按保持后松开） | **回桌面** | 按压判定时长可配 |
+| 长按手势条 | **回桌面** | 到达系统长按阈值（500ms）时立即触发 |
+
+所有动作都可在设置页里改（含「不执行」），另有总开关、震动反馈、防误触、调试日志等开关。
+
+---
+
+## 2. 支持环境
+
+| 项目 | 要求 |
+|------|------|
+| ROM | **ColorOS**（含 ColorOS 15/16 等基于 AOSP 的版本），非 ColorOS 自动跳过安装 Hook，空操作 |
+| 框架 | **LSPosed**（Zygisk 版），必须支持 **Xposed API 102** |
+| 权限 | Root（LSPosed 本身需要） |
+| Android 版本 | minSdk 26（Android 8.0）起；编译/目标 SDK **37**（libxposed API 102 的 AAR 元数据要求 compileSdk ≥ 37） |
+| 桌面/系统 UI | 仅使用系统 UI 进程（`com.android.systemui`）内的 ColorOS 专有类，不依赖 Launcher |
+
+> 非 ColorOS 设备上，`OplusNavigationHandle` 等类不存在，模块会记录
+> `not ColorOS SystemUI: ... not found, hooks skipped` 并保持空操作，**不会崩溃**。
+
+---
+
+## 3. 安装与启用
+
+1. **构建**（见 [§7 构建](#7-构建)）得到 `app/build/outputs/apk/debug/app-debug.apk`。
+2. **安装 APK**：
+   ```bash
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+3. **在 LSPosed 中启用**：
+   - 打开 LSPosed 管理器 → 「模块」→ 勾选 **OBack**；
+   - 进入 OBack 的作用域设置，勾选 **系统 UI（com.android.systemui）** 与 **系统框架（system）**；
+   - 作用域默认值已经写在 `app/src/main/resources/META-INF/xposed/scope.list`，模块安装后 LSPosed 会自动带出。
+4. **重启作用域进程**（任选其一）：
+   ```bash
+   adb shell su -c "killall com.android.systemui"   # 重启系统 UI
+   adb shell su -c "killall com.android.launcher"   # 需要时重启桌面
+   # 或直接重启整机：adb reboot
+   ```
+5. **确认生效**：
+   ```bash
+   adb logcat -s OBack
+   ```
+   正常会看到：
+   ```
+   OBack: OBack loaded: framework=LSPosed ... api=102 process=com.android.systemui
+   OBack: ColorOS SystemUI detected, installing OBack hooks
+   ```
+6. **打开设置页**：`adb shell am start -n io.github.haperwu.oback/.ui.ConfigActivity`
+   （或在 LSPosed 模块列表里点「打开」）。
+
+### 3.1 没有 LSPosed 管理器 App 时怎么启用（真机实测做法）
+
+部分设备上只装了 Zygisk 版 LSPosed 模块、**没有管理器 APK**，此时可以直接改 LSPosed 的配置库：
+
+```bash
+ADB="$HOME/android-sdk/platform-tools/adb"
+DB=/data/adb/lspd/config/modules_config.db
+
+$ADB shell lspctl stop                       # 停 LSPosed（停后不会自动重启，需重启设备）
+$ADB pull $DB /tmp/lspd.db                   # 连同 -wal/-shm 一起 pull 最保险
+# 用 python sqlite3 写入：
+#   INSERT OR REPLACE INTO modules(module_pkg_name, apk_path)
+#     VALUES('io.github.haperwu.oback','<APK 在 /data/app 下的路径>');
+#   INSERT OR REPLACE INTO modules_state(module_pkg_name,user_id,enabled,scope_request_blocked)
+#     VALUES('io.github.haperwu.oback',0,1,0);
+#   INSERT OR REPLACE INTO scope(module_pkg_name,app_pkg_name,user_id)
+#     VALUES('io.github.haperwu.oback','com.android.systemui',0);
+#   ... 再按同样格式插入 'system' / 'android' 两行
+#   然后 PRAGMA wal_checkpoint(TRUNCATE);
+$ADB push /tmp/lspd.db $DB
+$ADB shell rm -f $DB-wal $DB-shm
+$ADB reboot
+$ADB shell lspctl status                    # 期望 "Modules: N installed, N enabled user states"
+```
+
+> 重新安装/升级 APK 后 `/data/app` 下的路径会变，LSPosed 通常会自动刷新 `modules.apk_path`；
+> 若状态显示未启用，重新写一次上表即可。
+
+---
+
+## 4. LSPosed 作用域
+
+| 作用域 | 是否需要 | 原因 |
+|--------|----------|------|
+| **系统 UI `com.android.systemui`** | ✅ 必需 | 全部 mBack 手势逻辑都在系统 UI 进程内：手柄 `OplusNavigationHandle.handleValidTouchEvent`、导航条窗口 `NavigationBarFrame.dispatchTouchEvent`、导航条可见性 `NavigationBarView.setWindowVisible` |
+| **系统框架 `system`（system_server）** | ✅ 建议 | 安装 QuickBack 绕过 `com.android.server.wm.QuickBackInputPolicy.interceptKeyEventToLauncherIfNeed`。**Android 17(SDK 37) 起**系统会吞掉带 `FLAG_FALLBACK` 的 BACK 事件，导致「返回」动作失效；Android 16 上该类不存在，模块会自动跳过（真机日志：`quickback bypass skipped: sdk=36 < 37`） |
+| **系统内核 `android`** | 🟡 可选 | 与 `system` 等价，LSPosed 里两个条目都可用；勾哪个都行 |
+| 桌面 `com.android.launcher` | ❌ 不需要 | OBack 只处理系统 UI 的手势条，不修改桌面；coloros-mod 的桌面任务栏 mBack（平板）不在本模块范围内 |
+| 其它 ColorOS 应用 | ❌ 不需要 | 不涉及 |
+
+> 想省事可以只勾「系统 UI」；但若你的机型是 Android 17+ 且「轻触返回」无效，请补勾「系统框架」。
+
+---
+
+## 5. 配置项
+
+设置页（`io.github.haperwu.oback/.ui.ConfigActivity`）→ 存储于**设备保护存储**的
+`SharedPreferences("settings")`（`createDeviceProtectedStorageContext()`，开机前也可读）。
+
+被 Hook 进程（SystemUI）通过**三条通道**读取配置，任何一条可用即可：
+
+| 通道 | 实现 | 特点 |
+|------|------|------|
+| **框架远端偏好**（首选） | libxposed `XposedInterface.getRemotePreferences("oback_settings")` | 由 LSPosed 框架托管，**不依赖模块 App 进程存活**，ColorOS 拦截后台拉起时依然有效 |
+| **ContentProvider** | `content://io.github.haperwu.oback.settings` + ContentObserver（coloros-mod 同款方案） | 备选；ColorOS 的 `OplusAppStartupManager` 会拦截后台拉起模块 App，可能取不到 |
+| **显式广播** | `io.github.haperwu.oback.action.CONFIG_CHANGED` → `com.android.systemui` | 改配置后即时推送，毫秒级生效 |
+
+> 真机日志可见三条通道分别打印 `settings refreshed from remote: 11 keys` /
+> `settings refreshed from provider` / `settings refreshed from broadcast`。
+
+| 配置 key | 界面名称 | 默认值 | 说明 |
+|----------|----------|--------|------|
+| `mback_enabled` | 启用 mBack | `true` | **总开关**。关闭后模块完全不接管手势，系统行为与原生一致 |
+| `mback_action_tap` | 轻触手势条 | `1` 返回 | 单击动作（0 不执行 / 1 返回 / 2 回桌面 / 3 最近任务） |
+| `mback_action_double_tap` | 双击手势条 | `2` 回桌面 | 双击动作 |
+| `mback_action_press` | 按压手势条 | `2` 回桌面 | 按压（保持后松开）动作 |
+| `mback_action_long_press` | 长按手势条 | `2` 回桌面 | 长按动作（到阈值即触发） |
+| `mback_double_tap_interval_ms` | 双击判定窗口 | `250` ms | 100~600，步进 50。窗口越短单击越灵敏但更容易误判 |
+| `mback_press_threshold_ms` | 按压判定时长 | `200` ms | 80~500，步进 20。小于该时长的点按算「轻触」 |
+| `mback_band_padding_dp` | 命中区域容差 | `8` dp | 0~24，步进 2。手势条左右额外允许的容差 |
+| `mback_vibrate` | 震动反馈 | `true` | 动作触发时给出触感反馈 |
+| `mback_anti_misfire` | 防误触 | `true` | 严格命中区域；多点触控 / 通知栏展开 / 左右边缘侧滑时取消手势 |
+| `mback_log` | 调试日志 | `false` | 输出 `OBack` TAG 的详细日志 |
+
+> 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
+> 再执行单击动作；若把双击动作设为「不执行」，单击会立即生效（无延迟）。
+> 这也是与 coloros-mod（只有单击+长按）的主要差异点。
+
+---
+
+## 6. 已知限制
+
+1. **仅 ColorOS**：依赖 `com.oplus.systemui.navigationbar.gesture.sidegesture.*`、
+   `com.android.systemui.navigationbar.views.NavigationBarFrame/NavigationBarView` 等 ColorOS 专有类。
+   其它 ROM（原生 AOSP、HyperOS、One UI 等）不会安装任何 Hook。
+2. **不支持平板任务栏**：coloros-mod 里的平板任务栏 mBack（`TaskbarGestureHooks`）没有移植，
+   平板形态下手势条可能不在系统 UI 侧。
+3. **Android 16(SDK 36) 与 coloros-mod 的差异**：Android 16 没有
+   `com.android.server.wm.QuickBackInputPolicy`，也没有 ColorOS 的输入注入拦截器，
+   因此「输入监听通道」「原生注入丢弃」两类 Hook 在 SDK 36 上按需跳过（与 coloros-mod 的 SDK 37 门控一致）。
+4. **没有实现 coloros-mod 的水波纹浮层**（`MBackSurface`）：为了不在系统 UI 里插入自定义 View，
+   改用系统触感反馈（`performHapticFeedback`），视觉表现与 coloros-mod 略有差异。
+5. **coloros-mod 的多任务接管逻辑**（`MBackRecentsHooks` 对 `RecentsTransitionHandler$RecentsController`
+   的接管）没有移植：Android 17+ 上从手势返回时系统可能先回到上一个应用。当前用
+   「注入 KEYCODE_HOME / KEYCODE_BACK」实现导航，行为接近但不完全等同。
+6. **单击动作有 0~600ms 延迟**（默认 250ms），因为需要等待双击窗口。
+7. 快速连续拖动手势条（>20dp 位移）会被识别为「取消」，与 coloros-mod 行为一致。
+8. **ColorOS 16 上手柄事件来自「输入监听通道」**：真机反查 SystemUI 的 dex 发现
+   `OplusNavigationHandle` 是纯自绘 View（**没有** `onTouchEvent`、也没有 `onAttachedToWindow`），
+   其 `handleValidTouchEvent` 的唯一调用点在 `SideGestureDetector$$ExternalSyntheticLambda1.f$1.run()`
+   → `SideGestureDetector.onMotionEventImpl(MotionEvent)` 的输入监听链路上。
+   因此 **View 派发通道**（`NavigationBarFrame.dispatchTouchEvent`，coloros-mod 的 WINDOW 通道）
+   在 ColorOS 16 上**收不到手柄事件**（真机日志里 source 始终是 `HANDLE`）。
+   OBack 与 coloros-mod 一样，真正生效的拦截点是 `handleValidTouchEvent`；
+   派发通道只作为兜底保留（未来 ColorOS 版本若改为 View 派发即可自动接管）。
+9. **手势区触摸会"穿透"到下层应用 —— 这是 ColorOS 本身的行为，不是模块引入的**。
+   真机对照实验（模块关闭 / 动作=不执行 / 动作=返回 三组）显示下层 Activity 在三种情况下
+   都收到了 `DOWN/UP`（见设置页 `app touch action=0 x=540.0 y=2340.0` 日志）。
+   关闭模块总开关时行为与原生完全一致。
+10. **配置页的滑杆会被手势点按改动**：ColorOS 手势区不消费触摸，点在设置页的 `SeekBar` 上
+    会改变数值（点按位置 → progress）。做手势测试时请**回到桌面再测**，不要在设置页上测。
+11. 配置读取失败（三种通道都拿不到）时退回内置默认值，最多约 5 秒后重试。
+
+---
+
+## 7. 构建
+
+```bash
+# 需要 JDK 17 及以上（实测 JDK 25 也能构建）与 Android SDK（compileSdk 37 / targetSdk 37）
+export JAVA_HOME=/path/to/jdk-21
+export ANDROID_HOME=$HOME/android-sdk
+export ANDROID_SDK_ROOT=$HOME/android-sdk
+
+cd oback
+./gradlew :app:assembleDebug        # 调试包
+./gradlew :app:assembleRelease      # 发布包（需要 signing.properties）
+```
+
+产物：`app/build/outputs/apk/debug/app-debug.apk`、`app/build/outputs/apk/release/app-release.apk`。
+
+> 备注：AGP 9.x 已内置 Kotlin 支持，**不需要**再声明 `org.jetbrains.kotlin.android` 插件
+> （coloros-mod 同样只声明了 compose 插件）；字节码目标由 `compileOptions`（Java 17）决定。
+
+**签名**：发布包默认读取工程根目录的 `signing.properties`（模板见 `signing.properties.example`）：
+
+```properties
+storeFile=/absolute/path/to/keystore.jks
+storePassword=***
+keyAlias=oback
+keyPassword=***
+```
+
+未提供时自动回退到 debug 签名（仅用于自测，发布请自备签名）。
+
+---
+
+## 8. 测试方法
+
+```bash
+export PATH=$HOME/android-sdk/platform-tools:$PATH
+
+# 0) 唤醒屏幕（屏幕休眠时不会有触摸事件）
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+
+# 1) 打开详细日志（设置页勾选「调试日志」，或直接改设备上的配置）
+adb logcat -c
+adb logcat -s OBack &
+
+# 2) 重载 SystemUI 让 Hook 重新安装（约 12 秒恢复，比重启整机快）
+adb shell killall com.android.systemui
+
+# 3) 在**桌面**（不要在设置页）触发手势
+#    手柄坐标示例：屏幕 1080x2376，手柄在 x≈540, y≈2340
+adb shell input tap 540 2340                      # 轻触 → BACK
+adb shell input tap 540 2340 && adb shell input tap 540 2340   # 双击 → HOME
+adb shell input swipe 540 2340 540 2340 250       # 按压 250ms → 按压动作
+adb shell input swipe 540 2340 540 2340 900       # 长按 900ms → 长按动作
+adb shell input swipe 540 2340 540 2200 200       # 上滑 >20dp → 取消，不触发动作
+
+# 4) 关闭总开关后重复上述操作 → 系统原生行为恢复，不应有 "action=" 日志
+#    （注意：改配置前先 `adb shell am start -n io.github.haperwu.oback/.ui.ConfigActivity`
+#      把模块 App 拉起来，否则 ColorOS 会拦截后台拉起 Provider，content query 会失败）
+
+# 5) 稳定性检查
+adb shell killall com.android.systemui
+adb logcat -d -s OBack AndroidRuntime | grep -i "fatal\|exception"
+```
+
+真机实测日志（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）：
+
+```
+D OBack: down source=HANDLE handle=OplusNavigationHandle
+I OBack: up source=HANDLE duration=0 gestureDown=... cancelled=false long=false
+I OBack: action=BACK kind=0                       # 单击 → 返回
+I OBack: key injected: 4                           # KEYCODE_BACK
+I OBack: classify duration=250 pressThreshold=200 longPressTimeout=400
+I OBack: action=HOME kind=2                       # 按压 250ms → 回桌面
+I OBack: key injected: 3                           # KEYCODE_HOME
+I OBack: double tap                                # 双击
+I OBack: action=HOME kind=1                       # 双击 → 回桌面
+I OBack: action=HOME kind=3                       # 长按（到阈值即触发）
+```
+
+模块加载与 Hook 安装日志：
+
+```
+I OBack: OBack loaded: framework=LSPosed version=2.2.1 api=102 process=com.android.systemui
+I OBack: ColorOS SystemUI detected, installing OBack hooks
+I OBack: hook ok: mback.handle.handleValidTouchEvent
+I OBack: hook ok: mback.window.dispatchTouchEvent
+I OBack: hook ok: mback.nav.setWindowVisible
+I OBack: sdk=36: monitor/injector hooks not needed
+I OBack: settings refreshed from remote: 11 keys
+```
+
+---
+
+## 9. 风险说明
+
+- 本模块**注入系统 UI 进程**并劫持手势条事件，属于高敏感度修改；错误的 Hook 可能导致
+  系统 UI 卡顿、无法解锁或开机循环。所有 Hook 都包在 `try/catch` 中并使用
+  `ExceptionMode.PROTECTIVE`，异常时自动放行原方法；Hook 安装失败只写日志。
+- 建议在 LSPosed 中**先只勾系统 UI**测试，确认稳定后再加系统框架作用域。
+- 出现异常时：关闭模块总开关 → 重启 `com.android.systemui` → 如仍异常，禁用 LSPosed 模块并重启。
+- 升级 ColorOS 大版本后，ColorOS 专有类/方法可能改名，模块会记录「hook 失败」日志并保持空操作，
+  此时需要更新适配（见 `docs/coloros-mod-mback-analysis.md`）。
+- 本模块与 coloros-mod 的 mBack 功能**不要同时启用**，否则会出现两次动作冲突。
+- ColorOS 会把手势条区域的触摸**透传**给下层应用（真机已验证，与模块开关无关）。
+  如果你在手势条正下方有可点击的内容（例如输入框、滑杆），点手柄时可能会同时点到它 ——
+  这是系统行为，不是模块 bug。
+- 模块在系统 UI 进程里运行，会与 ColorOS 自身的「点手柄返回」竞争：模块接管时原生返回被抑制
+  （`handleValidTouchEvent` 被吞掉），关掉总开关即恢复原生。
+
+---
+
+## 10. 目录结构
+
+```
+oback/
+├── build.gradle                 # 根构建脚本（与 coloros-mod 对齐）
+├── settings.gradle              # 仓库与模块声明
+├── gradle.properties
+├── gradlew / gradlew.bat / gradle/wrapper/
+├── signing.properties.example
+├── README.md / CHANGELOG.md / LICENSE
+├── docs/
+│   └── coloros-mod-mback-analysis.md   # coloros-mod 的 mBack Hook 点分析
+└── app/
+    ├── build.gradle
+    ├── proguard-rules.pro
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── java/io/github/haperwu/oback/
+        │   ├── OBackModule.kt          # 模块入口（Xposed API 102）
+        │   ├── core/                   # 日志、配置、Provider、反射工具
+        │   ├── hook/                   # Hook 安装与手势状态机
+        │   └── ui/ConfigActivity.kt    # 配置界面
+        ├── res/                       # 资源（布局/字符串/主题/图标）
+        └── resources/META-INF/xposed/  # Xposed 模块描述文件
+```
+
+---
+
+## 11. 与 coloros-mod 的差异（API 102 适配说明）
+
+| 差异点 | coloros-mod | OBack | 原因 |
+|--------|-------------|-------|------|
+| Xposed 接入 | 自带 `XposedHelpers/XposedBridge` 兼容层（基于 libxposed API 102） | 直接使用 libxposed API 102（`XposedModule` + `XposedInterface.hook().intercept()`） | 代码更少、更贴近官方 API；行为等价 |
+| 动作模型 | 单击 + 长按 | 单击 + 双击 + 按压 + 长按 | 任务要求 |
+| 配置 UI | Compose + COUI | 原生 AppCompat 视图 | 降低构建依赖，构建更稳 |
+| 配置下发 | 仅 ContentProvider（`content://…settings`） | **框架远端偏好**（`getRemotePreferences`）+ ContentProvider + 显式广播 三通道 | ColorOS 的 `OplusAppStartupManager` 会拦截后台拉起模块 App，Provider 通道在真机上取不到值 |
+| 水波纹浮层 | 有（`MBackSurface`） | 无（改用触感反馈） | 避免向系统 UI 插入 View，降低卡顿/崩溃风险 |
+| 多任务接管 | 有（`MBackRecentsHooks`，SDK≥37） | 无 | 依赖 Android 17 内部实现，风险高；用注入按键替代 |
+| 平板任务栏 | 有 | 无 | 手机优先 |
+| 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 0`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；本机 SDK 平台目录名为 `android-37.0` |
+| Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | 同左 | AGP 9.0 起 `org.jetbrains.kotlin.android` 不再需要 |
+
+Hook 点本身（类名、方法名、时机、参数、判定阈值）与 coloros-mod **保持一致**，
+详细对照见 [`docs/coloros-mod-mback-analysis.md`](docs/coloros-mod-mback-analysis.md)。
+唯一的行为差异来自系统版本：ColorOS 16(SDK 36) 上只有手柄通道
+（`OplusNavigationHandle.handleValidTouchEvent`）能收到手柄事件，
+coloros-mod 的派发通道（`NavigationBarFrame.dispatchTouchEvent`）同样收不到
+（两者在该机型上的实际表现一致）。
+
+---
+
+## 12. 许可
+
+MIT，见 [LICENSE](LICENSE)。本工程为独立实现，参考工程 coloros-mod 为 MIT 协议
+（Copyright (c) 2026 Rikumi Yu），未复制其源码。

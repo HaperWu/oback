@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <queries>
+        <provider android:authorities="io.github.haperwu.oback.settings" />
+    </queries>
+
+    <application
+        android:name=".OBackApplication"
+        android:allowBackup="false"
+        android:directBootAware="true"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.OBack">
+
+        <activity
+            android:name=".ui.ConfigActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop">
+            <!-- LSPosed 模块设置入口 -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name=".ui.ConfigActivityLauncher"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".ui.ConfigActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--
+          设置读取通道：被 Hook 的进程（SystemUI / system_server）通过该 Provider
+          读取模块配置。模块应用进程被杀后系统会按需重新拉起 Provider。
+        -->
+        <provider
+            android:name=".core.ObSettingsProvider"
+            android:authorities="io.github.haperwu.oback.settings"
+            android:directBootAware="true"
+            android:exported="true" />
+    </application>
+</manifest>

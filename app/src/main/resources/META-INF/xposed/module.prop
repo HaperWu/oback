@@ -1,0 +1,10 @@
+id=io.github.haperwu.oback
+name=OBack
+version=1.0.0
+versionCode=1
+author=haperwu
+description=ColorOS 专用：轻触手势条返回、双击/按压回桌面、长按可配置动作（魅族 mBack 风格）
+minApiVersion=102
+targetApiVersion=102
+staticScope=false
+autoHotReload=true

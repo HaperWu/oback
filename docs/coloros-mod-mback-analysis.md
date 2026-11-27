@@ -1,0 +1,237 @@
+# coloros-mod 的 mBack 实现分析（复刻依据）
+
+> 分析对象：`coloros-mod/`（package `com.rikumi.colorosmod`，MIT，Copyright (c) 2026 Rikumi Yu）
+> 分析目的：为 OBack 定位「mBack」的真实 Hook 点，避免重新发明事件来源。
+> 本文档为**阅读源码 + 对真机 dex 反查**得出的结论；OBack 未复制 coloros-mod 任何源码。
+
+---
+
+## 1. coloros-mod 的 mBack 关键文件
+
+| 文件 | 行数 | 职责 |
+|------|------|------|
+| `hooks/GestureHooks.java` | 1846 | **核心**：Hook 安装、手势状态机、命中区域判定、导航（返回/桌面）注入 |
+| `hooks/GestureTouchReplayHooks.java` | 391 | 原生事件捕获/回放抑制、触摸流「归属权」（claim）管理 |
+| `hooks/MBackRecentsHooks.java` | 106 | Android 17+ 多任务接管（`RecentsTransitionHandler$RecentsController`） |
+| `hooks/MBackQuickBackBypass.java` | 36 | system_server 侧 QuickBack 绕过 |
+| `hooks/SystemUiHooks.java` | — | 调度入口：调用 `GestureHooks.hookMBack()` 与 `hookGestureTouchThrough()` |
+| `hooks/TaskbarGestureHooks.java` | 695 | 平板任务栏 mBack（OBack 未移植） |
+| `XposedInit.java` | 1461 | 模块入口、包名分发、设置读取（ContentProvider + 观察者 + 轮询） |
+| `core/SettingsProvider.kt`（`SettingsProvider.java`） | 185 | 导出 Provider，向被 Hook 进程提供配置 |
+| `ui/MainActivity.kt` | — | Compose 配置界面（`mback_enabled` 开关） |
+
+---
+
+## 2. mBack 的事件来源（coloros-mod 的设计）
+
+mBack **没有自己造事件**，而是复用 ColorOS 系统 UI 自带的「手势条手柄」通道，共有 3 条：
+
+| 通道 | 目标类 | 目标方法 | Hook 时机 | 作用 |
+|------|--------|----------|----------|------|
+| **HANDLE** | `com.oplus.systemui.navigationbar.gesture.sidegesture.OplusNavigationHandle` | `handleValidTouchEvent(MotionEvent)` | BEFORE | ColorOS 原生「点手柄 = 返回」。coloros-mod 在这里吞掉原生实现并接管手势 |
+| **WINDOW** | `com.android.systemui.navigationbar.views.NavigationBarFrame`（兼容旧的 `com.android.systemui.navigationbar.NavigationBarFrame`） | `dispatchTouchEvent(MotionEvent)` | BEFORE | 导航条窗口原始触摸流 |
+| **MONITOR** | `com.oplus.systemui.navigationbar.gesture.sidegesture.SideGestureDetector` | `onMotionEventImpl(MotionEvent)` | BEFORE | Android 17+ 的输入监听通道，能更早拿到原始事件 |
+
+另有三条辅助 Hook：
+
+| 目的 | 目标类 | 目标方法 |
+|------|--------|----------|
+| 抑制原生回放（避免动作执行两次） | `com.oplus.systemui.navigationbar.gesture.OplusInputInjector` | `injectMotionEvent(MotionEvent)` / `injectAllEvent(MotionEvent, MotionEvent, List)` |
+| 跟踪导航栏可见性（输入法/通知栏弹出时禁用） | `com.android.systemui.navigationbar.views.NavigationBarView` | `setWindowVisible(boolean)` |
+| QuickBack 绕过（Android 17+） | `com.android.server.wm.QuickBackInputPolicy` | `interceptKeyEventToLauncherIfNeed(KeyEvent)` |
+
+---
+
+## 3. 关键实现细节（源码级）
+
+### 3.1 归属权（claim）机制 —— `GestureTouchReplayHooks`
+
+- `WINDOW_MBACK` / `MONITOR_MBACK` 两张表记录「这条触摸流归谁管」（最多 32 条）。
+- `CONSUMED` 记录「这条流已被模块消费」，用于丢弃原生注入。
+- `handleNativeMBackTouch()` 的第一件事就是：
+  > 若 `ownsWindowMBack || ownsMonitorMBack` → **返回 true（吞掉原生事件）**。
+  这保证「谁先接管谁说了算」，不会既走原生返回又走模块动作。
+
+### 3.2 手势状态机 —— `GestureHooks.handleMBackTouch()`
+
+```
+DOWN   → 记录 Gesture{downTime, downX, downY}
+       → post 长按任务（downTime + ViewConfiguration.getLongPressTimeout()，即 500ms）
+MOVE   → |dx| > 20dp 或 dy < -20dp → cancelled = true，取消长按，隐藏水波纹
+       → 未长按且 eventTime-downTime >= timeout → 触发长按
+UP     → tap = (eventTime-downTime < timeout)
+       → 未取消 && 未长按 && tap  → 轻触动作（返回）
+       → 未取消 && 已长按          → 只补一次触感反馈
+CANCEL / POINTER_DOWN → 取消手势
+```
+
+- **长按在到达阈值时立即触发**（不是松手时），与 coloros-mod 1.6.6 版说明一致。
+- 滑动阈值 20dp 用于区分「点按」与「上滑」。
+
+### 3.3 命中区域 —— `isInMBackBarRange()`
+
+```
+x ∈ [handle.getLocationOnScreen()[0] - padding, left + width + padding]
+padding = round(getMBackBandPaddingDp() * density)
+getMBackBandPaddingDp() = min(gestureBarHeightDp / 2 + 4, 8)
+```
+异常时 **fail-open（放行）**。
+
+### 3.4 导航（返回 / 桌面）—— `triggerNavigation()`
+
+```
+home → injectKey(KEYCODE_HOME) → 失败则 dispatchNavigationButton(navView, HOME)
+back → (SDK>=37 && injectKey(KEYCODE_BACK, mBackMarker=true))
+       → 失败则 dispatchNavigationButton(navView, BACK)
+       → 再失败则 injectKey(KEYCODE_BACK)
+```
+
+- `injectKey()`：反射 `android.hardware.input.InputManagerGlobal`（回退 `android.hardware.input.InputManager`），
+  `getInstance().injectInputEvent(ev, 0)`，flags = `FLAG_FROM_SYSTEM | FLAG_VIRTUAL_HARD_KEY`
+  （带 mBack 标记时追加 `FLAG_FALLBACK`），source = `InputDevice.SOURCE_KEYBOARD`，
+  down/up 成对，up 最多重试 2 次。
+- `dispatchNavigationButton()`：拿 `NavigationBarView.getHomeButton()/getBackButton()`
+  → `getCurrentView()` → 校验 int 字段 `mCode` → `setLongField("mDownTime")` →
+  `sendEvent(ACTION_DOWN/UP, flags, now)`，复用系统自身的按钮视图，保证动画与手势条一致。
+- **Android 16(SDK 36) 上 `FLAG_FALLBACK` 标记的 BACK 不会被 QuickBack 吞**，
+  但 coloros-mod 仍保留 `SDK>=37` 门控（`QuickBackInputPolicy` 在 SDK 36 不存在）。
+
+### 3.5 QuickBack 绕过 —— `MBackQuickBackBypass`
+
+```java
+if (event.getKeyCode() == KeyEvent.KEYCODE_BACK
+        && (event.getFlags() & KeyEvent.FLAG_FALLBACK) != 0) {
+    param.setResult(false);   // 放行带 FLAG_FALLBACK 的 BACK
+}
+```
+类：`com.android.server.wm.QuickBackInputPolicy`，方法：`interceptKeyEventToLauncherIfNeed(KeyEvent)`，
+仅在 **SDK >= 37** 时安装。
+
+### 3.6 可见性判定 —— `isNavigationBarVisible()`
+
+组合判断：
+1. 手柄非空、已 attach、已 show、window 可见；
+2. 祖先链 alpha > 0.01；
+3. `NavigationBar.setWindowVisible()` 记录的可见性表；
+4. `CommandQueue.onSystemBarAttributesChanged()` 传入的 `requestedTypes` 是否含导航栏。
+
+---
+
+## 4. coloros-mod 的配置与作用域
+
+### 4.1 模块描述文件（`app/src/main/resources/META-INF/xposed/`）
+
+| 文件 | 内容 |
+|------|------|
+| `java_init.list` | `com.rikumi.colorosmod.XposedInit` |
+| `module.prop` | `minApiVersion=102`、`targetApiVersion=102`、`staticScope=false`、`autoHotReload=true` |
+| `scope.list` | launcher、systemui、pscanvas、safecenter、securitypermission、settings、wallpapers、media module、**system**、weather2、oneplus.weather、heytap.market、packageinstaller、athena |
+
+### 4.2 配置存储
+
+- 存储：设备保护存储 `SharedPreferences("settings")`（`createDeviceProtectedStorageContext`）。
+- 跨进程读取：导出 ContentProvider `com.rikumi.colorosmod.settings`，
+  `query("__all__")` 返回 `{"k","v"}` 两列；单键查询返回 `{"v"}` 一列，值为 int。
+- 被 Hook 进程侧：内存快照 + 粘性缓存 + ContentObserver（250ms 合并）+ 5s 首次等待 + 指数退避重试。
+
+### 4.3 mBack 相关配置项
+
+| key | 类型 | 默认 | 含义 |
+|-----|------|------|------|
+| `mback_enabled` | bool | false | mBack 总开关（界面文案「启用 mBack」） |
+| `gesture_bar_height_enabled` | int | 0 | 是否自定义手势条高度 |
+| `gesture_bar_height_dp` | int | 12 | 自定义高度（参与命中区域 padding 计算） |
+| `gesture_touch_through_enabled` | bool | false | 手势条触摸穿透 |
+| `gesture_bar_long_press_disable_enabled` | bool | true | 禁用长按 |
+
+---
+
+## 5. 真机校验（OnePlus PKR110 / ColorOS 16 / Android 16, SDK 36）
+
+用 `dexdump -i` 反查设备上的 SystemUI dex：
+
+| 目标 | 是否存在 | 说明 |
+|------|----------|------|
+| `com.oplus.systemui.navigationbar.gesture.sidegesture.OplusNavigationHandle` | ✅ | `handleValidTouchEvent(MotionEvent)V`；字段 `mHandleBottom/mHeight/viewScreenLeft/mGestureDetector/isKeyguardShowing/isMultitouch/mMoveThreshold`；**未重写 `onTouchEvent`** → 触点不是直接打在它身上，而是由它内部判定 |
+| `com.oplus.systemui.navigationbar.gesture.sidegesture.SideGestureDetector` | ✅ | `onMotionEventImpl(MotionEvent)V`；字段 `mSideGestureHomeHandleAnimation`（→`mHome`）、`mSideGestureConfiguration`（`SideGestureConfigurationEx`）、`mDisplaySize`、`mDisplayId`、`mNavBarHidden`、`mTouchSlop`、`mLongPressTimeout` |
+| `com.oplus.systemui.navigationbar.gesture.OplusInputInjector` | ✅ | `injectAllEvent(MotionEvent,MotionEvent,List)V`、`injectMotionEvent(MotionEvent)V` |
+| `com.android.systemui.navigationbar.views.NavigationBarFrame` | ✅ | `dispatchTouchEvent(MotionEvent)Z` |
+| `com.android.systemui.navigationbar.views.NavigationBarView` | ✅ | `getHomeButton/getBackButton/getRecentsButton/getCurrentView/setSlippery/setWindowVisible`、`mPanelExpansionInteractor` |
+| `com.android.systemui.navigationbar.NavigationBarFrame` / `NavigationBarView` / `NavigationBar` | ❌ | 只有 `.views.*` 变体 → 保留旧前缀作为兼容回退 |
+| `com.android.systemui.statusbar.CommandQueue` | ✅ | `onSystemBarAttributesChanged` |
+| `com.android.wm.shell.recents.RecentsTransitionHandler$RecentsController` | ✅ | 多任务接管用 |
+| `com.android.server.wm.QuickBackInputPolicy`（services.jar） | ❌ | Android 16 无 QuickBack → system_server Hook 在 SDK 36 必然跳过（coloros-mod 同理） |
+| `android.hardware.input.InputManagerGlobal` / `InputManager`（framework.jar） | ✅ | 注入按键用；`KeyEvent.FLAG_FALLBACK`、`FLAG_VIRTUAL_HARD_KEY`、`KEYCODE_APP_SWITCH` 均存在 |
+
+---
+
+## 6. OBack 的复刻方案（对照表）
+
+| coloros-mod | OBack | 差异说明 |
+|-------------|-------|----------|
+| `GestureHooks.hookMBack()`：handle + `GestureTouchReplayHooks.hook()` + `MBackRecentsHooks.hook()` | `MBackHooks.hookSystemUi()`：handle +（SDK≥37）monitor + injector | 去掉了 `MBackRecentsHooks`（依赖 Android 17 内部实现，风险高） |
+| `GestureTouchReplayHooks`（claim/consumed/pending） | `MBackClaims`（window/monitor/handle 归属 + consumed） | 精简版：只保留归属与消费标记，去掉 pending 回放队列 |
+| `GestureHooks.handleMBackTouch()` 状态机 | `MBackEngine` 状态机 | 增加「双击 / 按压」两类判定 |
+| `GestureHooks.triggerNavigation()` | `MBackNavigator.navigate()` | 同逻辑：注入按键 → 按钮视图回退 |
+| `MBackQuickBackBypass` | `QuickBackBypass` | 完全一致（SDK≥37 门控、FLAG_FALLBACK 判定） |
+| `MBackSurface` 水波纹浮层 | 未实现 | 避免向系统 UI 插入 View，改用 `performHapticFeedback` |
+| Compose + COUI 设置页 | 原生 AppCompat 设置页 | 降低构建依赖 |
+| `SettingsProvider` + 观察者 + 轮询 | `ObSettingsProvider` + `ObSettingsClient`（**远端偏好 + Provider + 广播 三通道**） | Provider 方案在 ColorOS 16 被 `OplusAppStartupManager` 拦截，必须补框架级通道；authority 改为 `io.github.haperwu.oback.settings` |
+| `mback_enabled` | `mback_enabled`（默认 **true**） | 默认开启，方便直接验收 |
+| 仅「单击 + 长按」 | 「单击 + 双击 + 按压 + 长按」 | 任务要求 |
+
+**Hook 点（类名 / 方法名 / 时机 / 参数 / 阈值）与 coloros-mod 保持一致**，
+差异集中在「动作模型扩展」与「去掉高风险浮层与多任务接管」两点。
+
+---
+
+## 7. 真机运行期验证（ColorOS 16 / Android 16, SDK 36, LSPosed 2.2.1, API 102）
+
+### 7.1 手柄事件到底走哪条通道（dex 调用点反查 + 运行期日志）
+
+- `OplusNavigationHandle` 的方法集合只有
+  `handleValidTouchEvent / onDraw / onLayout / shouldHandlePress / abortCurrentGesture /
+  inGestureXRange / isMultitouch / isKeyguardShowing / setKeyguardState / setDelayTouchFeedback`，
+  **没有 `onTouchEvent`，也没有 `onAttachedToWindow`** → 它是纯自绘 View，不是触摸目标。
+- `handleValidTouchEvent(MotionEvent)V` 的**唯一调用点**在
+  `SideGestureDetector$$ExternalSyntheticLambda1.f$1.run()`（classes6.dex 调用点 `25f994`），
+  该 lambda 链路上有 `SideGestureDetector.onMotionEventImpl(MotionEvent)` → 原生「点手柄返回」
+  由 **输入监听（InputMonitor）通道**驱动。
+- 运行期日志佐证：所有手势事件的 `source` 恒为 `HANDLE`，
+  `NavigationBarFrame.dispatchTouchEvent` 从未命中（没有 `frame:` 日志）。
+  → **ColorOS 16 上 coloros-mod 的 WINDOW 通道同样收不到手柄事件**，
+  真正生效的拦截点只有 `OplusNavigationHandle.handleValidTouchEvent`。
+- coloros-mod 为此还Hook 了 `OplusInputInjector.injectAllEvent / injectMotionEvent`
+  来吞掉系统自己注入的回放事件 —— 该门控是 `SDK_INT >= 37`，
+  在 Android 16 上不安装（OBack 保持同样的门控，日志 `sdk=36: monitor/injector hooks not needed`）。
+
+### 7.2 手势区触摸"穿透"到下层应用 —— 系统行为，非模块引入
+
+在配置页 `dispatchTouchEvent` 打点，三组对照（每组都 `am start` 拉起模块 App、
+`input tap 540 2340`）：
+
+| 场景 | 下层 Activity 是否收到 DOWN/UP | 模块是否触发动作 |
+|------|------------------------------|------------------|
+| 总开关关闭（`mback_enabled=false`） | ✅ 收到 | ❌ 无 `action=` 日志（原生行为接管） |
+| 总开关开启 + 单击动作=不执行 | ✅ 收到 | ❌ 无动作 |
+| 总开关开启 + 单击动作=返回 | ✅ 收到 | ✅ `action=BACK kind=0` |
+
+→ ColorOS 16 的手势条区域本身不消费触摸，下层应用必然收到；
+OBack 的开关只决定**是否接管手势动作**，不改变触摸分发。
+
+### 7.3 原生「点手柄返回」是否被抑制
+
+总开关开启且单击动作设为「不执行」时，配置页 Activity **没有被 finish**
+（原生行为会 finish 它），说明我们吞掉 `handleValidTouchEvent` 成功抑制了原生返回；
+把总开关关掉后原生返回立即恢复。
+
+### 7.4 配置通道在 ColorOS 上的可用性
+
+| 通道 | 结果 |
+|------|------|
+| ContentProvider（coloros-mod 方案） | ❌ 被拦截：`W/OplusAppStartupManager: prevent start io.github.haperwu.oback … by contentprovider com.android.systemui` → `E/ActivityThread: Failed to find provider info for io.github.haperwu.oback.settings` |
+| 框架远端偏好 `getRemotePreferences` | ✅ 可用；**模块 App 未运行时**也能读到（`settings refreshed from remote: 11 keys`） |
+| 显式广播 | ✅ 可用，改配置后即时刷新（`settings refreshed from broadcast`） |
+
+→ OBack 采用「远端偏好优先，Provider/广播兜底」的三通道方案，绕开 ColorOS 的后台拉起限制。
+

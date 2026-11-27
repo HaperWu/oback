@@ -1,0 +1,200 @@
+package io.github.haperwu.oback.core
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import androidx.core.content.ContextCompat
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 被 Hook 进程侧的设置读取器。
+ *
+ * 三条互为兜底的通道（任意一条可用即可生效）：
+ *
+ * 1. **框架远端配置**：XposedInterface.getRemotePreferences(REMOTE_GROUP)。
+ *    数据由框架托管，不依赖模块 App 进程存活 —— 这是 ColorOS 上最可靠的一条。
+ * 2. **主动广播**：模块 App 保存配置后向 SystemUI 发送显式广播，
+ *    这里的运行时 Receiver 收到后立即刷新。
+ * 3. **ContentProvider**：与参考工程 coloros-mod 一致的中转方式，
+ *    但 ColorOS 会阻止后台拉起模块 App 进程，模块 App 未运行时不可用。
+ *
+ * 三条通道都拿不到时使用内置默认值（与配置界面里的默认值完全一致）。
+ */
+internal object ObSettingsClient {
+
+    private val values = ConcurrentHashMap<String, Int>()
+    private val started = AtomicBoolean(false)
+    private val remoteListenerRegistered = AtomicBoolean(false)
+
+    @Volatile
+    private var loaded = false
+
+    val allUri: Uri = Uri.parse("content://${ObConfig.AUTHORITY}/${ObConfig.KEY_ALL}")
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        val thread = HandlerThread("OBack-Settings").apply { start() }
+        val handler = Handler(thread.looper)
+        handler.post {
+            // 先走框架远端配置：不依赖模块 App 进程，ColorOS 上最稳。
+            refreshRemote()
+            bootstrap(handler)
+        }
+    }
+
+    // ------------------------------------------------------------ 通道一：远端配置
+
+    private fun refreshRemote(): Boolean {
+        val fx = ObLog.framework() ?: return false
+        val prefs = try {
+            fx.getRemotePreferences(ObConfig.REMOTE_GROUP)
+        } catch (t: Throwable) {
+            ObLog.v("remote prefs unavailable: " + t)
+            return false
+        } ?: return false
+
+        try {
+            // 只注册一次：重复注册会让每次远端变更触发 N 次回调。
+            if (remoteListenerRegistered.compareAndSet(false, true)) {
+                prefs.registerOnSharedPreferenceChangeListener { _, _ -> refreshRemote() }
+            }
+        } catch (t: Throwable) {
+            ObLog.v("remote prefs listener unsupported: " + t)
+        }
+
+        val all = try {
+            prefs.all
+        } catch (t: Throwable) {
+            ObLog.v("remote prefs read failed: " + t)
+            return false
+        }
+        if (all.isEmpty()) {
+            ObLog.v("remote prefs empty")
+            return false
+        }
+        val map = HashMap<String, Int>(all.size)
+        for ((key, value) in all) {
+            map[key] = ObConfig.toInt(value)
+        }
+        applyValues(map, "remote")
+        return true
+    }
+
+    // ------------------------------------------------------------ 通道二：广播
+
+    private fun registerBroadcastReceiver(ctx: Context) {
+        try {
+            ContextCompat.registerReceiver(
+                ctx,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context?, intent: Intent?) {
+                        val payload: Bundle? = intent?.getBundleExtra(ObConfig.EXTRA_KEYS)
+                        if (payload == null) return
+                        val map = HashMap<String, Int>(payload.size())
+                        for (key in payload.keySet()) {
+                            map[key] = payload.getInt(key)
+                        }
+                        applyValues(map, "broadcast")
+                    }
+                },
+                IntentFilter(ObConfig.ACTION_CONFIG_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            ObLog.v("config broadcast receiver registered")
+        } catch (t: Throwable) {
+            ObLog.w("config broadcast receiver failed: " + t)
+        }
+    }
+
+    // ------------------------------------------------------------ 通道三：Provider
+
+    private fun bootstrap(handler: Handler) {
+        val ctx = ObApp.currentApplication()
+        if (ctx == null) {
+            handler.postDelayed({ bootstrap(handler) }, 500L)
+            return
+        }
+        registerBroadcastReceiver(ctx)
+
+        var observerReady = true
+        try {
+            ctx.contentResolver.registerContentObserver(
+                allUri,
+                true,
+                object : ContentObserver(handler) {
+                    override fun onChange(selfChange: Boolean) {
+                        refresh(ctx)
+                    }
+                }
+            )
+        } catch (t: Throwable) {
+            // 开机早期 Provider 可能还没就绪，属于正常情况，稍后重试即可。
+            ObLog.v("settings observer not ready: " + t)
+            observerReady = false
+        }
+        refresh(ctx)
+        if (observerReady) {
+            handler.postDelayed({ poll(ctx, handler) }, 5000L)
+        } else {
+            handler.postDelayed({ bootstrap(handler) }, 5000L)
+        }
+    }
+
+    private fun poll(ctx: Context, handler: Handler) {
+        refreshRemote()
+        refresh(ctx)
+        handler.postDelayed({ poll(ctx, handler) }, 5000L)
+    }
+
+    private fun refresh(ctx: Context) {
+        try {
+            ctx.contentResolver.query(allUri, null, null, null, null)?.use { cursor ->
+                val map = HashMap<String, Int>(cursor.count)
+                while (cursor.moveToNext()) {
+                    val key = cursor.getString(0) ?: continue
+                    val value = if (cursor.isNull(1)) 0 else cursor.getInt(1)
+                    map[key] = value
+                }
+                applyValues(map, "provider")
+            }
+        } catch (t: Throwable) {
+            // 开机初期/未解锁时 Provider 可能不可达，保持使用默认值即可。
+            ObLog.v("settings refresh failed: " + t)
+        }
+    }
+
+    // ------------------------------------------------------------ 公共
+
+    private fun applyValues(map: Map<String, Int>, source: String) {
+        if (map.isEmpty()) return
+        val changed = values.size != map.size || map.any { (key, value) -> values[key] != value }
+        values.clear()
+        values.putAll(map)
+        loaded = true
+        ObLog.verbose = bool(ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
+        if (changed) {
+            ObLog.i("settings refreshed from $source: " + map.size + " keys")
+        } else {
+            ObLog.v("settings reloaded from $source: " + map.size + " keys")
+        }
+    }
+
+    fun isLoaded(): Boolean = loaded
+
+    fun int(key: String, default: Int): Int = values[key] ?: default
+
+    fun bool(key: String, default: Boolean): Boolean {
+        val v = values[key] ?: return default
+        return v != 0
+    }
+
+    /** 供日志使用。 */
+    fun dump(): String = values.entries.joinToString(",") { "${it.key}=${it.value}" }
+}

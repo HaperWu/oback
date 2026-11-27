@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OBack</string>
+
+    <!-- 页面标题 -->
+    <string name="config_title">OBack 设置</string>
+    <string name="config_subtitle">ColorOS 手势条 mBack 增强模块（仅 ColorOS）</string>
+
+    <!-- 分组 -->
+    <string name="section_switch">总开关</string>
+    <string name="section_action">动作配置</string>
+    <string name="section_parameter">参数</string>
+    <string name="section_other">其他</string>
+    <string name="section_about">关于</string>
+
+    <!-- 开关 -->
+    <string name="label_enabled">启用 mBack</string>
+    <string name="hint_enabled">关闭后模块不再接管任何手势，系统行为完全恢复原状</string>
+
+    <!-- 动作 -->
+    <string name="label_action_tap">轻触手势条</string>
+    <string name="hint_action_tap">单击手势条执行的动作</string>
+    <string name="label_action_double_tap">双击手势条</string>
+    <string name="hint_action_double_tap">在双击判定窗口内第二次点按执行的动作</string>
+    <string name="label_action_press">按压手势条</string>
+    <string name="hint_action_press">按住一小段时间后松开执行的动作</string>
+    <string name="label_action_long_press">长按手势条</string>
+    <string name="hint_action_long_press">按住达到系统长按时长（500ms）时立即执行的动作</string>
+
+    <!-- 参数 -->
+    <string name="label_double_tap_interval">双击判定窗口</string>
+    <string name="hint_double_tap_interval">两次点按间隔小于该值判定为双击；设为最短值时单击立即生效</string>
+    <string name="label_press_threshold">按压判定时长</string>
+    <string name="hint_press_threshold">点按时长大于等于该值判定为按压（而不是轻触）</string>
+    <string name="label_band_padding">命中区域容差</string>
+    <string name="hint_band_padding">手势条左右额外允许的容差（dp）</string>
+    <string name="value_millis">%1$d ms</string>
+    <string name="value_dp">%1$d dp</string>
+
+    <!-- 其他 -->
+    <string name="label_vibrate">震动反馈</string>
+    <string name="hint_vibrate">执行动作时给出触感反馈</string>
+    <string name="label_anti_misfire">防误触</string>
+    <string name="hint_anti_misfire">严格限定命中区域，并在多点触控 / 通知栏展开 / 侧滑时取消手势</string>
+    <string name="label_log">调试日志</string>
+    <string name="hint_log">输出 OBack TAG 的详细日志（logcat -s OBack）</string>
+
+    <!-- 动作名称 -->
+    <string name="action_none">不执行</string>
+    <string name="action_back">返回</string>
+    <string name="action_home">回桌面</string>
+    <string name="action_recents">最近任务</string>
+
+    <string-array name="action_labels">
+        <item>@string/action_none</item>
+        <item>@string/action_back</item>
+        <item>@string/action_home</item>
+        <item>@string/action_recents</item>
+    </string-array>
+
+    <!-- 关于 -->
+    <string name="about_version">版本：%1$s（%2$d）</string>
+    <string name="about_scope">作用域：系统 UI（com.android.systemui）+ 系统框架（system）</string>
+    <string name="about_note">模块仅在 ColorOS 上生效，其它 ROM 会自动跳过安装 Hook。</string>
+    <string name="about_reset">恢复默认设置</string>
+</resources>

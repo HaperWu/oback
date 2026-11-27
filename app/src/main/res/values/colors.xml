@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ob_primary">#FF2A5A9E</color>
+    <color name="ob_primary_dark">#FF1C3F72</color>
+    <color name="ob_accent">#FF2A9E6B</color>
+    <color name="ic_launcher_background">#FF1C3F72</color>
+</resources>

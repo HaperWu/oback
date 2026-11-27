@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OBack</string>
+
+    <string name="config_title">OBack Settings</string>
+    <string name="config_subtitle">ColorOS gesture-bar mBack enhancement (ColorOS only)</string>
+
+    <string name="section_switch">Master switch</string>
+    <string name="section_action">Actions</string>
+    <string name="section_parameter">Parameters</string>
+    <string name="section_other">Misc</string>
+    <string name="section_about">About</string>
+
+    <string name="label_enabled">Enable mBack</string>
+    <string name="hint_enabled">When off, the module no longer intercepts any gesture and the system behaves normally</string>
+
+    <string name="label_action_tap">Tap the bar</string>
+    <string name="hint_action_tap">Action executed on a single tap</string>
+    <string name="label_action_double_tap">Double tap the bar</string>
+    <string name="hint_action_double_tap">Action executed when a second tap happens inside the double-tap window</string>
+    <string name="label_action_press">Press the bar</string>
+    <string name="hint_action_press">Action executed when the bar is held briefly and released</string>
+    <string name="label_action_long_press">Long press the bar</string>
+    <string name="hint_action_long_press">Action fired at the system long-press threshold (500 ms)</string>
+
+    <string name="label_double_tap_interval">Double-tap window</string>
+    <string name="hint_double_tap_interval">Two taps closer than this are treated as a double tap; at the minimum a tap fires immediately</string>
+    <string name="label_press_threshold">Press threshold</string>
+    <string name="hint_press_threshold">A tap lasting at least this long counts as a press instead of a tap</string>
+    <string name="label_band_padding">Hit-area padding</string>
+    <string name="hint_band_padding">Extra tolerance around the gesture bar (dp)</string>
+    <string name="value_millis">%1$d ms</string>
+    <string name="value_dp">%1$d dp</string>
+
+    <string name="label_vibrate">Haptic feedback</string>
+    <string name="hint_vibrate">Give haptic feedback when an action fires</string>
+    <string name="label_anti_misfire">Anti-misfire</string>
+    <string name="hint_anti_misfire">Strict hit area; cancels on multi-touch, shade expansion or edge swipes</string>
+    <string name="label_log">Debug log</string>
+    <string name="hint_log">Emit verbose OBack logs (logcat -s OBack)</string>
+
+    <string name="action_none">Do nothing</string>
+    <string name="action_back">Back</string>
+    <string name="action_home">Home</string>
+    <string name="action_recents">Recents</string>
+
+    <string name="about_version">Version: %1$s (%2$d)</string>
+    <string name="about_scope">Scope: System UI (com.android.systemui) + system framework (system)</string>
+    <string name="about_note">The module only works on ColorOS; on other ROMs hook installation is skipped.</string>
+    <string name="about_reset">Restore defaults</string>
+</resources>

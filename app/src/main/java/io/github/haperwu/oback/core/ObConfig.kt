@@ -1,0 +1,153 @@
+package io.github.haperwu.oback.core
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * 配置项定义。
+ *
+ * 命名与语义尽量贴近参考工程 coloros-mod（`mback_enabled` 等），
+ * 但在 mBack 之上补充了「单击 / 双击 / 按压 / 长按」四类动作与
+ * 「震动 / 防误触 / 日志」开关。
+ */
+object ObConfig {
+
+    /** SharedPreferences 文件名（与 coloros-mod 一致使用 "settings"）。 */
+    const val PREF_NAME = "settings"
+
+    /** 设置 Provider 授权名，SystemUI / system_server 通过它读取配置。 */
+    const val AUTHORITY = "io.github.haperwu.oback.settings"
+
+    /** Provider 中代表"全部配置"的 key。 */
+    const val KEY_ALL = "__all__"
+
+    /**
+     * 框架远端配置（libxposed RemotePreferences）的分组名。
+     *
+     * 模块 App 通过 XposedService.getRemotePreferences(REMOTE_GROUP) 写入，
+     * 被 Hook 的进程通过 XposedInterface.getRemotePreferences(REMOTE_GROUP) 读取。
+     * 这条通道不依赖模块 App 进程存活，可以绕开 ColorOS 对后台拉起 App 的限制。
+     */
+    const val REMOTE_GROUP = "oback_settings"
+
+    /** 模块 App 主动把配置推送给被 Hook 进程时使用的广播 action。 */
+    const val ACTION_CONFIG_CHANGED = "io.github.haperwu.oback.action.CONFIG_CHANGED"
+
+    /** 广播里携带配置值的 extra key（Bundle&lt;String, Int&gt;）。 */
+    const val EXTRA_KEYS = "io.github.haperwu.oback.extra.KEYS"
+
+    /** 推送配置的目标进程（ColorOS SystemUI）。 */
+    const val TARGET_SYSTEMUI = "com.android.systemui"
+
+    // ---------------- 配置项 key ----------------
+
+    /** 总开关。 */
+    const val KEY_ENABLED = "mback_enabled"
+
+    /** 轻触/单击动作。 */
+    const val KEY_ACTION_TAP = "mback_action_tap"
+
+    /** 双击动作。 */
+    const val KEY_ACTION_DOUBLE_TAP = "mback_action_double_tap"
+
+    /** 按压（短按保持后松开）动作。 */
+    const val KEY_ACTION_PRESS = "mback_action_press"
+
+    /** 长按动作。 */
+    const val KEY_ACTION_LONG_PRESS = "mback_action_long_press"
+
+    /** 双击判定窗口（毫秒），0 表示不做双击检测、单击立即生效。 */
+    const val KEY_DOUBLE_TAP_INTERVAL = "mback_double_tap_interval_ms"
+
+    /** 按压动作的最小持续时间（毫秒）。 */
+    const val KEY_PRESS_THRESHOLD = "mback_press_threshold_ms"
+
+    /** 手势条命中区域在手柄左右两侧的额外容差（dp）。 */
+    const val KEY_BAND_PADDING = "mback_band_padding_dp"
+
+    /** 震动 / 触感反馈。 */
+    const val KEY_VIBRATE = "mback_vibrate"
+
+    /** 防误触（严格命中区域 + 多点触控取消）。 */
+    const val KEY_ANTI_MISFIRE = "mback_anti_misfire"
+
+    /** 详细日志。 */
+    const val KEY_LOG = "mback_log"
+
+    // ---------------- 动作编码 ----------------
+
+    const val ACTION_NONE = 0
+    const val ACTION_BACK = 1
+    const val ACTION_HOME = 2
+    const val ACTION_RECENTS = 3
+
+    // ---------------- 默认值 ----------------
+
+    const val DEFAULT_ENABLED = true
+    const val DEFAULT_ACTION_TAP = ACTION_BACK
+    const val DEFAULT_ACTION_DOUBLE_TAP = ACTION_HOME
+    const val DEFAULT_ACTION_PRESS = ACTION_HOME
+    const val DEFAULT_ACTION_LONG_PRESS = ACTION_HOME
+    const val DEFAULT_DOUBLE_TAP_INTERVAL = 250
+    const val DEFAULT_PRESS_THRESHOLD = 200
+    const val DEFAULT_BAND_PADDING = 8
+    const val DEFAULT_VIBRATE = true
+    const val DEFAULT_ANTI_MISFIRE = true
+    const val DEFAULT_LOG = false
+
+    /**
+     * 设备保护存储（direct boot）下的 SharedPreferences。
+     * 与 coloros-mod 一致：被 Hook 的进程读取不了模块的 app_data，
+     * 因此通过导出的 Provider 中转。
+     */
+    fun prefs(context: Context): SharedPreferences {
+        val storage = try {
+            context.createDeviceProtectedStorageContext()
+        } catch (t: Throwable) {
+            context
+        }
+        return storage.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    /** 把任意类型的偏好值折算成 int（供 Provider 传输）。 */
+    fun toInt(value: Any?): Int = when (value) {
+        null -> 0
+        is Boolean -> if (value) 1 else 0
+        is Number -> value.toInt()
+        is String -> value.toIntOrNull() ?: 0
+        else -> 0
+    }
+
+    /** 读取 int 型配置，缺失时返回默认值。 */
+    fun readInt(prefs: SharedPreferences, key: String, default: Int): Int {
+        if (!prefs.contains(key)) return default
+        return toInt(prefs.all[key])
+    }
+
+    /** 读取布尔型配置，缺失时返回默认值。 */
+    fun readBool(prefs: SharedPreferences, key: String, default: Boolean): Boolean {
+        if (!prefs.contains(key)) return default
+        return when (val value = prefs.all[key]) {
+            is Boolean -> value
+            is Number -> value.toInt() != 0
+            is String -> value == "1" || value.equals("true", ignoreCase = true)
+            else -> default
+        }
+    }
+
+    /** 全部配置的通知 URI（被 Hook 的进程用它注册 ContentObserver）。 */
+    fun notifyUri(): android.net.Uri =
+        android.net.Uri.parse("content://$AUTHORITY/$KEY_ALL")
+
+    /**
+     * 通知被 Hook 的进程刷新配置。
+     * 失败不影响功能：被 Hook 进程还有 5 秒轮询兜底。
+     */
+    fun notifyChanged(context: Context) {
+        try {
+            context.contentResolver.notifyChange(notifyUri(), null)
+        } catch (t: Throwable) {
+            // 忽略：轮询兜底会补上
+        }
+    }
+}
