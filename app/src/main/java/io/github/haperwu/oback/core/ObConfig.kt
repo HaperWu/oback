@@ -135,6 +135,27 @@ object ObConfig {
     /** 槽位 → 自定义命令配置 key。 */
     val CMD_KEYS = arrayOf(KEY_CMD_TAP, KEY_CMD_DOUBLE_TAP, KEY_CMD_PRESS, KEY_CMD_LONG_PRESS)
 
+    // ---------------- 「启动应用」动作要拉起的包名（每个手势一个） ----------------
+
+    const val KEY_LAUNCH_TAP = "mback_launch_tap"
+    const val KEY_LAUNCH_DOUBLE_TAP = "mback_launch_double_tap"
+    const val KEY_LAUNCH_PRESS = "mback_launch_press"
+    const val KEY_LAUNCH_LONG_PRESS = "mback_launch_long_press"
+
+    /** 与 [CMD_KEYS] 一一对应：手势槽位 → 要启动的应用包名。 */
+    val LAUNCH_KEYS = arrayOf(KEY_LAUNCH_TAP, KEY_LAUNCH_DOUBLE_TAP, KEY_LAUNCH_PRESS, KEY_LAUNCH_LONG_PRESS)
+
+    /**
+     * 启动指定包名的命令。
+     *
+     * 模块的 shell 跑在 SystemUI 进程里，`am` / `cmd activity` 会因为
+     * 「调用方不是 com.android.shell」被系统拒绝（实测 exit=255
+     * `package=com.android.shell does not belong to uid=10235`），
+     * 所以这里用 monkey 注入 —— 实测可以正常拉起应用。
+     */
+    fun launchCommand(packageName: String): String =
+        "monkey -p $packageName -c android.intent.category.LAUNCHER 1"
+
     // ---------------- 动作编码 ----------------
 
     const val ACTION_NONE = 0
@@ -144,6 +165,9 @@ object ObConfig {
 
     /** 自定义 shell 命令（由配置里的命令决定）。 */
     const val ACTION_CUSTOM = 4
+
+    /** 「启动应用」：用设置里选好的包名拉起对应应用。 */
+    const val ACTION_LAUNCH_APP = 5
 
     // ---------------- 默认值 ----------------
 

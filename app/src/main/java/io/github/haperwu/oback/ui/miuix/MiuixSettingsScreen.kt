@@ -22,7 +22,9 @@ import io.github.haperwu.oback.BuildConfig
 import io.github.haperwu.oback.R
 import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObTheme
+import io.github.haperwu.oback.ui.LaunchAppField
 import io.github.haperwu.oback.ui.ObSettingsState
+import io.github.haperwu.oback.ui.PickerStyle
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -107,6 +109,13 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             if (state.actionTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdTap, state::updateCmdTap)
             }
+            if (state.actionTap == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchTapPkg,
+                    style = PickerStyle.MIUIX,
+                    onSelected = state::updateLaunchTap
+                )
+            }
             OverlayDropdownPreference(
                 items = actionLabels,
                 selectedIndex = state.actionDoubleTap,
@@ -116,6 +125,13 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionDoubleTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdDoubleTap, state::updateCmdDoubleTap)
+            }
+            if (state.actionDoubleTap == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchDoubleTapPkg,
+                    style = PickerStyle.MIUIX,
+                    onSelected = state::updateLaunchDoubleTap
+                )
             }
             OverlayDropdownPreference(
                 items = actionLabels,
@@ -127,6 +143,13 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             if (state.actionPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdPress, state::updateCmdPress)
             }
+            if (state.actionPress == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchPressPkg,
+                    style = PickerStyle.MIUIX,
+                    onSelected = state::updateLaunchPress
+                )
+            }
             OverlayDropdownPreference(
                 items = actionLabels,
                 selectedIndex = state.actionLongPress,
@@ -136,6 +159,13 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionLongPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdLongPress, state::updateCmdLongPress)
+            }
+            if (state.actionLongPress == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchLongPressPkg,
+                    style = PickerStyle.MIUIX,
+                    onSelected = state::updateLaunchLongPress
+                )
             }
 
             // ---------------------------------------------------- 参数

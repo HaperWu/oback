@@ -1,9 +1,9 @@
 id=io.github.haperwu.oback
 name=OBack
-version=1.4.0
-versionCode=5
+version=1.5.0
+versionCode=6
 author=haperwu
-description=ColorOS 专用：轻触手势条返回、双击/按压回桌面、长按可配置动作（魅族 mBack 风格），支持自定义 Shell 命令与隐藏桌面图标
+description=ColorOS 专用：轻触手势条返回、双击/按压回桌面、长按可配置动作（魅族 mBack 风格），支持自定义 Shell 命令、隐藏桌面图标与启动应用
 minApiVersion=102
 targetApiVersion=102
 staticScope=false

@@ -2,6 +2,26 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.5.0] - 2026-11-28
+
+### 新增
+- **「启动应用」动作**：四个手势（轻触/双击/按压/长按）都可选「启动应用」，
+  设置页弹窗列出所有带桌面图标的应用（图标 + 名称 + 包名，可搜索），选中后手势触发即拉起该应用。
+- 应用列表可见性用 manifest 的 `<queries><intent>MAIN/LAUNCHER</intent></queries>`，
+  **不需要** `QUERY_ALL_PACKAGES` 权限（真机实测 98 个启动入口全部可见）。
+- 启动实现走 `monkey -p <包名> -c android.intent.category.LAUNCHER 1`
+  （`am` / `cmd activity` 在应用 uid 下会被系统拒绝：`package=com.android.shell does not belong to uid=…`）。
+- 两套主题都新增了应用选择弹窗：MD3 用 `AlertDialog`，Miuix 用 `Dialog` + `Card` + `TextField` 搜索框。
+
+### 修复
+- manifest 的 `<queries>` 漏写 MAIN/LAUNCHER intent，导致只能看到 4 个系统应用；补齐后恢复正常。
+
+### 真机验证
+- 选「相机」→ 轻触手势条 → `custom shell action finished (kind=0 launch=com.oplus.camera) exit=0`，
+  `mFocusedApp=com.oplus.camera/.Camera`，相机界面已打开（附截图）。
+- 应用搜索可用（`camera` → 相机；`netflix` → Netflix）。
+- MD3 与 Miuix 两套界面的选择器都验证过（截图）。
+
 ## [1.4.0] - 2026-11-28
 
 ### 新增

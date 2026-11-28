@@ -142,7 +142,7 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | 配置 key | 界面名称 | 默认值 | 说明 |
 |----------|----------|--------|------|
 | `mback_enabled` | 启用 mBack | `true` | **总开关**。关闭后模块完全不接管手势，系统行为与原生一致 |
-| `mback_action_tap` | 轻触手势条 | `1` 返回 | 单击动作（0 不执行 / 1 返回 / 2 回桌面 / 3 最近任务） |
+| `mback_action_tap` | 轻触手势条 | `1` 返回 | 单击动作（0 不执行 / 1 返回 / 2 回桌面 / 3 最近任务 / 4 自定义 Shell / 5 启动应用） |
 | `mback_action_double_tap` | 双击手势条 | `2` 回桌面 | 双击动作 |
 | `mback_action_press` | 按压手势条 | `2` 回桌面 | 按压（保持后松开）动作 |
 | `mback_action_long_press` | 长按手势条 | `2` 回桌面 | 长按动作（到阈值即触发） |
@@ -158,6 +158,10 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_cmd_double_tap` | 双击 → 自定义命令 | 空 | 同上（双击） |
 | `mback_cmd_press` | 按压 → 自定义命令 | 空 | 同上（按压） |
 | `mback_cmd_long_press` | 长按 → 自定义命令 | 空 | 同上（长按） |
+| `mback_launch_tap` | 轻触 → 启动应用 | 空 | 当「轻触手势条」动作选 **启动应用** 时要拉起的应用包名 |
+| `mback_launch_double_tap` | 双击 → 启动应用 | 空 | 同上（双击） |
+| `mback_launch_press` | 按压 → 启动应用 | 空 | 同上（按压） |
+| `mback_launch_long_press` | 长按 → 启动应用 | 空 | 同上（长按） |
 | `mback_hide_icon_enabled` | 隐藏 OBack 桌面图标 | `false` | 从桌面与应用抽屉里隐藏 OBack 自己的图标（模块照常工作） |
 | `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
@@ -246,6 +250,22 @@ adb logcat -d -s OBack | grep "custom shell"
   `de.robv.android.xposed.category.MODULE_SETTINGS`，对应的是真正的 Activity，不是别名）；
 - 关掉开关图标立刻回来；
 - **不需要** `com.android.launcher` 作用域，也不需要 Hook 桌面进程。
+
+### 5.4 启动应用（弹窗选择要打开的应用）
+
+动作下拉里选 **启动应用** 后，下面会出现「要启动的应用」一行，点「选择」弹出应用列表
+（图标 + 应用名 + 包名，支持按名称/包名搜索），挑一个即可。四个手势（轻触/双击/按压/长按）
+各配各的应用。
+
+- **不需要** `QUERY_ALL_PACKAGES` 权限：模块在 `AndroidManifest.xml` 里声明了
+  `<queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>`，
+  按需查询可见即可拿到全部带桌面图标的应用（真机实测 98 个启动入口全部可见）。
+- 启动动作走 **monkey 注入**：
+  `monkey -p <包名> -c android.intent.category.LAUNCHER 1`。
+  之所以不用 `am start`，是因为模块的 shell 跑在 SystemUI 进程（应用 uid）里，
+  `am` / `cmd activity` 会因为「调用方不是 com.android.shell」被系统拒绝（实测 exit=255）。
+  详见 §5.2 的排查表。
+- 真机日志：`custom shell action finished (kind=0 launch=com.oplus.camera) exit=0`。
 
 ## 6. 已知限制
 
@@ -523,6 +543,8 @@ oback/
 | 平板任务栏 | 有 | 无 | 手机优先 |
 | 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |
 | 双通道去重 | 靠 claim 机制（downTime 精确匹配） | claim + 80ms downTime 时间窗 | Android 16 两条通道的 downTime 可能相差 1~2ms |
+| 自定义 Shell | 无 | 有（`hook/ShellRunner.kt`，4 个手势各一条命令，10s 超时、输出截断 256 字符） | 增强功能 |
+| 启动应用 | 无 | 有（设置页弹窗选应用 → `monkey -p <包名> -c android.intent.category.LAUNCHER 1`） | 增强功能；`am` 在应用 uid 下会被系统拒绝，故用 monkey 注入 |
 | 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 2`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；Miuix 0.9.5-rc01 要求 `compileSdkMinor ≥ 2`（SDK 平台目录名 `android-37.2`） |
 | Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | AGP 9 内置 Kotlin + 显式 `kotlin-gradle-plugin 2.4.21` + compose 插件 2.4.21 | Miuix 0.9.5-rc01 由 Kotlin 2.4.21 编译，AGP 9.1 内置的 Kotlin 2.2.10 无法读取其元数据 |
 

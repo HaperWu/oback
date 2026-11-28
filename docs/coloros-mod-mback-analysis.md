@@ -438,3 +438,24 @@ context.packageManager.setComponentEnabledSetting(
 关键结论：`am` / `cmd` 会校验调用方身份必须是 `com.android.shell`（uid 2000），
 模块进程是应用 uid，因此 **Intent 写法对错无关** —— 只能用 `monkey` 这类
 以独立身份注入的启动方式，或 `input keyevent` 这类不需要启动界面的命令。
+
+
+### 11.5 「启动应用」动作的实现与真机验证
+
+coloros-mod 没有「拉起任意应用」的动作，OBack 自行实现：
+
+| 环节 | 实现 | 真机结果 |
+|------|------|----------|
+| 应用可见性 | `AndroidManifest.xml` 的 `<queries><intent>MAIN/LAUNCHER</intent></queries>` | 不申请 `QUERY_ALL_PACKAGES`；设备 98 个启动入口全部可见 |
+| 应用列表 | `core/AppList.kt`：`queryIntentActivities(MAIN+LAUNCHER, MATCH_DEFAULT_ONLY)`，按包名去重、按名称排序 | 两套主题的弹窗都正常列出图标/名称/包名，可搜索 |
+| 选中的包名 | `mback_launch_tap` / `_double_tap` / `_press` / `_long_press` 四个字符串配置（走 Provider 的第 3 列 `s`、远端偏好、广播 `EXTRA_TEXT`） | `content query …/mback_launch_tap` → `s=com.oplus.camera` ✓ |
+| 拉起方式 | `monkey -p <包名> -c android.intent.category.LAUNCHER 1`（`ObConfig.launchCommand()`） | exit=0，`mFocusedApp=com.oplus.camera/.Camera` ✓ |
+| 为什么不用 `am` | `am` / `cmd activity start-activity` 会校验调用方必须是 `com.android.shell`（uid 2000），模块是应用 uid → `Permission Denial: package=com.android.shell does not belong to uid=10235`（exit=255） | 与 §11.4 的结论一致 |
+
+日志证据：
+
+```
+I OBack : action=LAUNCH_APP kind=0
+I OBack : custom shell action (kind=0 launch=com.oplus.camera): monkey -p com.oplus.camera -c android.intent.category.LAUNCHER 1
+I OBack : custom shell action finished (kind=0 launch=com.oplus.camera) exit=0 out=bash arg: -p …
+```

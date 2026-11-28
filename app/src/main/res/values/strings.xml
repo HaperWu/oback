@@ -77,7 +77,18 @@
         <item>@string/action_home</item>
         <item>@string/action_recents</item>
         <item>@string/action_custom</item>
+        <item>@string/action_launch_app</item>
     </string-array>
+
+    <!-- 启动应用 -->
+    <string name="action_launch_app">启动应用</string>
+    <string name="label_launch_app">要启动的应用</string>
+    <string name="hint_launch_app">触发手势时直接打开这个应用</string>
+    <string name="action_pick_app">选择</string>
+    <string name="app_picker_title">选择应用</string>
+    <string name="app_picker_search">搜索应用名或包名</string>
+    <string name="app_picker_empty">没有找到可启动的应用</string>
+    <string name="action_cancel">取消</string>
 
     <!-- 关于 -->
     <string name="about_version">版本：%1$s（%2$d）</string>

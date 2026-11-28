@@ -339,6 +339,17 @@ internal object MBackEngine {
             ShellRunner.run(command, "kind=$kind")
             return
         }
+        if (action == ObConfig.ACTION_LAUNCH_APP) {
+            // 启动应用：走 monkey 注入（am 在应用 uid 下会被系统拒绝）。
+            val slot = slotOf(kind)
+            val pkg = ObSettingsClient.string(ObConfig.LAUNCH_KEYS[slot], "")
+            if (pkg.isBlank()) {
+                ObLog.i("launch app skipped: no package selected (kind=$kind)")
+                return
+            }
+            ShellRunner.run(ObConfig.launchCommand(pkg), "kind=$kind launch=$pkg")
+            return
+        }
         MBackNavigator.navigate(handle, action)
     }
 
@@ -355,6 +366,7 @@ internal object MBackEngine {
         ObConfig.ACTION_HOME -> "HOME"
         ObConfig.ACTION_RECENTS -> "RECENTS"
         ObConfig.ACTION_CUSTOM -> "CUSTOM"
+        ObConfig.ACTION_LAUNCH_APP -> "LAUNCH_APP"
         else -> "NONE"
     }
 

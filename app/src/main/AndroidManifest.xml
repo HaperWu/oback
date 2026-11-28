@@ -4,7 +4,14 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <queries>
+        <!-- 配置读取 -->
         <provider android:authorities="io.github.haperwu.oback.settings" />
+        <!-- 「启动应用」动作需要列出所有带桌面图标的应用；
+             用 <intent> 查询即可拿到全部启动器应用，不需要 QUERY_ALL_PACKAGES 权限 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

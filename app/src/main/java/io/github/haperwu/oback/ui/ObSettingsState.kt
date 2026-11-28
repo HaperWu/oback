@@ -100,6 +100,12 @@ class ObSettingsState(context: Context) {
     // --------------------------------------------------------------- 自定义命令
 
     /** 自定义 shell 命令：轻触。 */
+    /** 「启动应用」动作选中的应用包名（每个手势一个）。 */
+    var launchTapPkg by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_TAP))
+    var launchDoubleTapPkg by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_DOUBLE_TAP))
+    var launchPressPkg by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_PRESS))
+    var launchLongPressPkg by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_LONG_PRESS))
+
     var cmdTap by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_TAP))
         private set
 
@@ -199,6 +205,21 @@ class ObSettingsState(context: Context) {
         save { putInt(ObConfig.KEY_ACTION_LONG_PRESS, value) }
     }
 
+    fun updateLaunchTap(pkg: String) = updateLaunchPkg(ObConfig.KEY_LAUNCH_TAP, pkg) { launchTapPkg = it }
+
+    fun updateLaunchDoubleTap(pkg: String) =
+        updateLaunchPkg(ObConfig.KEY_LAUNCH_DOUBLE_TAP, pkg) { launchDoubleTapPkg = it }
+
+    fun updateLaunchPress(pkg: String) = updateLaunchPkg(ObConfig.KEY_LAUNCH_PRESS, pkg) { launchPressPkg = it }
+
+    fun updateLaunchLongPress(pkg: String) =
+        updateLaunchPkg(ObConfig.KEY_LAUNCH_LONG_PRESS, pkg) { launchLongPressPkg = it }
+
+    private inline fun updateLaunchPkg(key: String, pkg: String, apply: (String) -> Unit) {
+        apply(pkg)
+        save { putString(key, pkg) }
+    }
+
     fun updateCmdTap(value: String) {
         if (value == cmdTap) return
         cmdTap = value
@@ -279,6 +300,10 @@ class ObSettingsState(context: Context) {
             .putString(ObConfig.KEY_CMD_DOUBLE_TAP, "")
             .putString(ObConfig.KEY_CMD_PRESS, "")
             .putString(ObConfig.KEY_CMD_LONG_PRESS, "")
+            .putString(ObConfig.KEY_LAUNCH_TAP, "")
+            .putString(ObConfig.KEY_LAUNCH_DOUBLE_TAP, "")
+            .putString(ObConfig.KEY_LAUNCH_PRESS, "")
+            .putString(ObConfig.KEY_LAUNCH_LONG_PRESS, "")
             .apply()
 
         // 重新读回，保证界面与磁盘一致
@@ -312,6 +337,10 @@ class ObSettingsState(context: Context) {
         cmdDoubleTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP)
         cmdPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS)
         cmdLongPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS)
+        launchTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_TAP)
+        launchDoubleTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_DOUBLE_TAP)
+        launchPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_PRESS)
+        launchLongPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_LONG_PRESS)
 
         publish()
     }

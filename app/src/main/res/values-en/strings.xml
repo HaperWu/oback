@@ -66,4 +66,23 @@
     <string name="about_scope">Scope: System UI (com.android.systemui) + system framework (system)</string>
     <string name="about_note">The module only works on ColorOS; on other ROMs hook installation is skipped.</string>
     <string name="about_reset">Restore defaults</string>
+
+    <string-array name="action_labels">
+        <item>@string/action_none</item>
+        <item>@string/action_back</item>
+        <item>@string/action_home</item>
+        <item>@string/action_recents</item>
+        <item>@string/action_custom</item>
+        <item>@string/action_launch_app</item>
+    </string-array>
+
+    <!-- Launch app -->
+    <string name="action_launch_app">Launch app</string>
+    <string name="label_launch_app">App to launch</string>
+    <string name="hint_launch_app">Open this app directly with the gesture bar</string>
+    <string name="action_pick_app">Pick</string>
+    <string name="app_picker_title">Select app</string>
+    <string name="app_picker_search">Search app name or package</string>
+    <string name="app_picker_empty">No launchable app found</string>
+    <string name="action_cancel">Cancel</string>
 </resources>

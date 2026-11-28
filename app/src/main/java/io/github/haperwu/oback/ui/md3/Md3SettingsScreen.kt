@@ -41,7 +41,9 @@ import io.github.haperwu.oback.BuildConfig
 import io.github.haperwu.oback.R
 import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObTheme
+import io.github.haperwu.oback.ui.LaunchAppField
 import io.github.haperwu.oback.ui.ObSettingsState
+import io.github.haperwu.oback.ui.PickerStyle
 import kotlin.math.roundToInt
 
 /**
@@ -101,6 +103,13 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             if (state.actionTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdTap, state::updateCmdTap)
             }
+            if (state.actionTap == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchTapPkg,
+                    style = PickerStyle.MD3,
+                    onSelected = state::updateLaunchTap
+                )
+            }
             DropdownRow(
                 title = stringResource(R.string.label_action_double_tap),
                 summary = stringResource(R.string.hint_action_double_tap),
@@ -110,6 +119,13 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionDoubleTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdDoubleTap, state::updateCmdDoubleTap)
+            }
+            if (state.actionDoubleTap == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchDoubleTapPkg,
+                    style = PickerStyle.MD3,
+                    onSelected = state::updateLaunchDoubleTap
+                )
             }
             DropdownRow(
                 title = stringResource(R.string.label_action_press),
@@ -121,6 +137,13 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             if (state.actionPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdPress, state::updateCmdPress)
             }
+            if (state.actionPress == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchPressPkg,
+                    style = PickerStyle.MD3,
+                    onSelected = state::updateLaunchPress
+                )
+            }
             DropdownRow(
                 title = stringResource(R.string.label_action_long_press),
                 summary = stringResource(R.string.hint_action_long_press),
@@ -130,6 +153,13 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionLongPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdLongPress, state::updateCmdLongPress)
+            }
+            if (state.actionLongPress == ObConfig.ACTION_LAUNCH_APP) {
+                LaunchAppField(
+                    selectedPackage = state.launchLongPressPkg,
+                    style = PickerStyle.MD3,
+                    onSelected = state::updateLaunchLongPress
+                )
             }
 
             // ---------------------------------------------------- 参数
