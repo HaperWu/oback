@@ -562,3 +562,17 @@ coloros-mod 的派发通道（`NavigationBarFrame.dispatchTouchEvent`）同样�
 
 MIT，见 [LICENSE](LICENSE)。本工程为独立实现，参考工程 coloros-mod 为 MIT 协议
 （Copyright (c) 2026 Rikumi Yu），未复制其源码。
+
+---
+
+## 发布校验信息
+
+| 版本 | APK SHA-256 | 签名证书 SHA-256 |
+|------|--------------|------------------|
+| 1.4.0 | `c5bb17fe12749218d966986a85a567c574cb3a84ca5f05fedb9afc00a0ad211f` | `a155e336e9987120dfc0302a487e33fe7a5e0e23de8eb65bfefe2beb2b23a390` |
+| 1.3.0 | `83764d52c617cb30cd44b51b1a902c7c7c12081d0e6ad89deac6ce4719c0bad4` | `a155e336e9987120dfc0302a487e33fe7a5e0e23de8eb65bfefe2beb2b23a390` |
+
+> 1.3.0 起使用正式自签证书（RSA-4096 / SHA384withRSA）；1.3.0 与 1.4.0 签名一致，可直接覆盖升级。
+
+模块仓库条目：<https://modules.lsposed.org/module/io.github.haperwu.oback/>
+模块仓库源码镜像：<https://github.com/Xposed-Modules-Repo/io.github.haperwu.oback>
