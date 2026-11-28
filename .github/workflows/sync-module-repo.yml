@@ -84,7 +84,9 @@ jobs:
           for a in json.load(sys.stdin):
               if a['name']==os.environ['ASSET_NAME']: print(a['id'])" \
               | while read -r AID; do [ -n "$AID" ] && curl -s -X DELETE -H "Authorization: token $GH_TOKEN" "$API/repos/$TARGET/releases/assets/$AID"; done
-            curl -s -X PATCH -H "Authorization: token $GH_TOKEN" -H "Content-Type: application/json" -d "$BODY" \
+            # 注意：PATCH 不能带 tag_name —— bot 已把 tag 改成 {versionCode}-{versionName}，改回去会破坏 release 与 tag 的绑定
+            BODY_PATCH=$(printf '%s' "$BODY" | python3 -c "import sys,json;d=json.load(sys.stdin);d.pop('tag_name',None);print(json.dumps(d))")
+            curl -s -X PATCH -H "Authorization: token $GH_TOKEN" -H "Content-Type: application/json" -d "$BODY_PATCH" \
               "$API/repos/$TARGET/releases/$RID" >/dev/null
           else
             echo "   新建 release"
