@@ -244,6 +244,20 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 checked = state.logEnabled,
                 onCheckedChange = state::updateLogEnabled
             )
+            SwitchRow(
+                title = stringResource(R.string.label_keep_alive),
+                summary = stringResource(R.string.hint_keep_alive),
+                checked = state.keepAliveEnabled,
+                onCheckedChange = state::updateKeepAliveEnabled
+            )
+            if (state.keepAliveNeeded) {
+                HintRow(
+                    text = stringResource(
+                        if (state.keepAliveRunning) R.string.keepalive_status_running
+                        else R.string.keepalive_status_stopped
+                    )
+                )
+            }
 
             // ---------------------------------------------------- 隐藏桌面图标
             SectionTitle(stringResource(R.string.section_hide_icons))
@@ -385,6 +399,17 @@ private fun SwitchRow(
         headlineContent = { Text(title) },
         supportingContent = { Text(summary) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) }
+    )
+}
+
+/** 状态提示行（例如保活服务是否在运行）。 */
+@Composable
+private fun HintRow(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
     )
 }
 

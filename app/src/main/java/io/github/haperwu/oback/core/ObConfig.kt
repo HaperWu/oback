@@ -93,6 +93,18 @@ object ObConfig {
     /** 详细日志。 */
     const val KEY_LOG = "mback_log"
 
+    // ---------------- 保活服务 ----------------
+
+    /**
+     * 「保活服务」开关。
+     *
+     * 「用户身份 / root 身份」的自定义命令要委派到模块 App 进程执行，而 ColorOS 会
+     * 拦截后台拉起模块 App（`OplusAppStartupManager: prevent start …`），导致
+     * 「模块 App 不在后台 → 命令不执行」。打开本开关后，模块会启动一个前台服务
+     * 让 App 进程常驻，命令随时都能委派过去。
+     */
+    const val KEY_KEEP_ALIVE = "mback_keep_alive_enabled"
+
     // ---------------- 隐藏桌面图标 ----------------
 
     /**
@@ -216,6 +228,7 @@ object ObConfig {
     const val DEFAULT_PREVENT_TOUCH_THROUGH = true
     const val DEFAULT_RIPPLE = true
     const val DEFAULT_LOG = false
+    const val DEFAULT_KEEP_ALIVE = true
     const val DEFAULT_HIDE_ICON = false
 
     /**

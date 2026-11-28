@@ -250,6 +250,22 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 title = stringResource(R.string.label_log),
                 summary = stringResource(R.string.hint_log)
             )
+            SwitchPreference(
+                checked = state.keepAliveEnabled,
+                onCheckedChange = state::updateKeepAliveEnabled,
+                title = stringResource(R.string.label_keep_alive),
+                summary = stringResource(R.string.hint_keep_alive)
+            )
+            if (state.keepAliveNeeded) {
+                Text(
+                    text = stringResource(
+                        if (state.keepAliveRunning) R.string.keepalive_status_running
+                        else R.string.keepalive_status_stopped
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
 
             // ---------------------------------------------------- 隐藏桌面图标
             SmallTitle(stringResource(R.string.section_hide_icons))

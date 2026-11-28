@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.haperwu.oback.core.ObConfig
+import io.github.haperwu.oback.core.ObKeepAliveService
 import io.github.haperwu.oback.core.ObLauncherIcon
 import io.github.haperwu.oback.core.ObRemoteSettings
 import io.github.haperwu.oback.core.ObTheme
@@ -284,6 +285,54 @@ class ObSettingsState(context: Context) {
             ObConfig.SLOT_LONG_PRESS -> cmdIdentityLongPress = identity
         }
         save { putInt(key, identity) }
+        syncKeepAlive()
+    }
+
+    // --------------------------------------------------------------- 保活服务
+
+    /**
+     * 「保活服务」开关。
+     *
+     * 「用户身份 / root 身份」的命令要委派到模块 App 进程执行，而 ColorOS 会拦截
+     * 后台拉起模块 App —— 模块 App 不在前台时 Provider 起不来，命令就不执行。
+     * 打开本开关后模块会启动前台服务让 App 进程常驻。
+     */
+    var keepAliveEnabled by mutableStateOf(
+        ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
+    )
+        private set
+
+    /** 保活服务当前是否在运行（用于设置页显示状态）。 */
+    var keepAliveRunning by mutableStateOf(ObKeepAliveService.running)
+        private set
+
+    /** 保活服务是否「需要」（有槽位用了非 SystemUI 身份）。 */
+    val keepAliveNeeded: Boolean
+        get() = cmdIdentityTap != ObConfig.IDENTITY_SYSTEMUI ||
+            cmdIdentityDoubleTap != ObConfig.IDENTITY_SYSTEMUI ||
+            cmdIdentityPress != ObConfig.IDENTITY_SYSTEMUI ||
+            cmdIdentityLongPress != ObConfig.IDENTITY_SYSTEMUI
+
+    fun updateKeepAliveEnabled(value: Boolean) {
+        if (keepAliveEnabled == value) return
+        keepAliveEnabled = value
+        save { putBoolean(ObConfig.KEY_KEEP_ALIVE, value) }
+        syncKeepAlive()
+    }
+
+    /**
+     * 按当前配置启停保活服务。
+     *
+     * 只有「开关打开」且「至少有一个槽位用非 SystemUI 身份」时才需要保活。
+     */
+    fun syncKeepAlive() {
+        val needed = keepAliveNeeded
+        if (keepAliveEnabled && needed) {
+            ObKeepAliveService.start(appContext)
+        } else {
+            ObKeepAliveService.stop(appContext)
+        }
+        keepAliveRunning = ObKeepAliveService.running
     }
 
     /**
@@ -350,6 +399,7 @@ class ObSettingsState(context: Context) {
             .putString(ObConfig.KEY_LAUNCH_DOUBLE_TAP, "")
             .putString(ObConfig.KEY_LAUNCH_PRESS, "")
             .putString(ObConfig.KEY_LAUNCH_LONG_PRESS, "")
+            .putBoolean(ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
             .apply()
 
         // 重新读回，保证界面与磁盘一致
@@ -401,13 +451,19 @@ class ObSettingsState(context: Context) {
         launchDoubleTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_DOUBLE_TAP)
         launchPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_PRESS)
         launchLongPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_LONG_PRESS)
+        keepAliveEnabled =
+            ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
 
         publish()
+        syncKeepAlive()
     }
 
     init {
         // 重装 / 系统复位后，组件的启用状态可能与配置不一致，这里对齐一次。
         ObLauncherIcon.apply(appContext, hideIconEnabled)
+        // 有槽位使用「用户身份 / root 身份」时，让模块 App 进程常驻，
+        // 否则 ColorOS 会拦截后台拉起 Provider，导致命令不执行。
+        syncKeepAlive()
     }
 
     // --------------------------------------------------------------- 内部

@@ -3,6 +3,15 @@
 
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!--
+      保活前台服务：「用户身份 / root 身份」的自定义命令要委派到模块 App 进程执行，
+      而 ColorOS 会拦截后台拉起模块 App（OplusAppStartupManager: prevent start …），
+      导致「模块 App 不在后台 → 命令不执行」。前台服务让 App 进程常驻，Provider 一直在。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <queries>
         <!-- 配置读取 -->
         <provider android:authorities="io.github.haperwu.oback.settings" />
@@ -56,5 +65,18 @@
             android:authorities="io.github.haperwu.oback.settings"
             android:directBootAware="true"
             android:exported="true" />
+
+        <!--
+          保活服务：让模块 App 进程常驻，保证「用户身份 / root 身份」的自定义命令
+          在模块 App 不在前台时也能被委派执行。
+        -->
+        <service
+            android:name=".core.ObKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="oback_shell_command_execution" />
+        </service>
     </application>
 </manifest>

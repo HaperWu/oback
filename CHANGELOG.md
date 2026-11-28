@@ -2,6 +2,27 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.6.1] - 2026-11-28
+
+### 修复
+- **「模块不在后台 → shell 命令不执行」**：ColorOS 的 `OplusAppStartupManager` 会拦截
+  「从后台拉起模块 App」（`prevent start io.github.haperwu.oback … by contentprovider
+  com.android.systemui`），于是 Provider 起不来 → 报 `Unknown authority` → 命令根本没跑。
+  - 新增 **保活前台服务** `core/ObKeepAliveService.kt`：只要有手势槽位使用
+    「用户身份 / root 身份」，模块就启动一个前台服务让 App 进程常驻；服务被杀后系统
+    会自动重启（`START_STICKY`）。实测「杀掉模块 App 进程 → 命令仍以 root 执行」。
+  - 新增配置项 `mback_keep_alive_enabled`（默认 `true`）+ 设置页开关与运行状态提示。
+  - **兜底**：委派失败时不再静默失败，而是打日志说明并**退回 SystemUI 进程执行**，
+    保证「命令一定会被执行」（只是权限降级）。
+- **命令输出只记录到第一段**：`execProcess()` 在进程退出后没有等读取线程把管道抽干，
+  `echo A; echo B` 只会记录到 `A`。现在会 `join` 读取线程后再取结果，输出完整。
+- 日志里的多行输出压平成一行（`A | B | 10235`），方便 `grep`。
+
+### 变更
+- root 身份会**先在 SystemUI 进程里就地试一次 `su`**（如果你也给了 SystemUI root，
+  就不必依赖模块 App）；拿不到才委派给模块 App 进程。
+- 执行身份下拉的说明同步更新（新增保活服务相关文案，中英文）。
+
 ## [1.6.0] - 2026-11-28
 
 ### 新增

@@ -162,6 +162,7 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_cmd_identity_double_tap` | 双击 → 执行身份 | `0` 系统 UI 进程 | 同上（双击） |
 | `mback_cmd_identity_press` | 按压 → 执行身份 | `0` 系统 UI 进程 | 同上（按压） |
 | `mback_cmd_identity_long_press` | 长按 → 执行身份 | `0` 系统 UI 进程 | 同上（长按） |
+| `mback_keep_alive_enabled` | 保持模块在后台运行 | `true` | 需要「用户身份 / root 身份」时启动前台服务，让模块 App 进程常驻，否则 ColorOS 会拦截后台拉起模块、命令执行不了 |
 | `mback_launch_tap` | 轻触 → 启动应用 | 空 | 当「轻触手势条」动作选 **启动应用** 时要拉起的应用包名 |
 | `mback_launch_double_tap` | 双击 → 启动应用 | 空 | 同上（双击） |
 | `mback_launch_press` | 按压 → 启动应用 | 空 | 同上（按压） |
@@ -222,12 +223,28 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
   SystemUI 才执行，避免被任意应用当成命令执行器。
 - 选择 **root** 时，需要在 KernelSU / Magisk 里给 **OBack**（不是给 SystemUI）授予 root
   权限；未授权时日志会明确提示 `su 不可用` 或 KernelSU 的拒绝信息。
-- 如果模块 App 被「强制停止」过（系统把它标记为 stopped 状态），系统不会再为它启动
-  Provider 进程，此时用户身份 / root 身份会报 `Unknown authority` —— 打开一次 OBack
-  设置页即可恢复。
+- **root 身份会先在 SystemUI 进程里就地试一次 `su`**：如果你也给了 SystemUI root，
+  就直接在 SystemUI 里跑；拿不到 `su`（ColorOS 上几乎必然拿不到）才委派给模块 App。
+- **命令永远会被执行**：如果委派也失败（例如模块 App 被「强制停止」，系统不再为它
+  启动 Provider 进程，报 `Unknown authority`），模块会在日志里说明并**退回 SystemUI
+  进程执行**（此时权限降级，但命令不会没跑）。
+- 为了让委派稳定可用，模块提供 **「保持模块在后台运行」** 开关（默认开）：只要有
+  槽位用了非「系统 UI 进程」的身份，模块就会启动一个前台服务让 App 进程常驻 ——
+  否则 ColorOS 的 `OplusAppStartupManager` 会拦截后台拉起模块 App：
+
+  ```
+  W OplusAppStartupManager: prevent start io.github.haperwu.oback,
+    cmp ComponentInfo{...ObSettingsProvider} by contentprovider com.android.systemui
+  ```
+
+  保活服务被系统杀掉后会自动重启（`START_STICKY`），实测「杀掉模块 App 进程后
+  命令依然以 root 执行」。
 - 因为 root / 用户身份是在模块 App 进程里跑的，它们的权限由 **模块 App** 决定：
   `input keyevent`、`monkey`、`dumpsys` 等系统工具可用；写 `/data/system` 之类仍会被
   SELinux 拒绝（root 身份也不一定能绕过全部 SELinux 限制）。
+- 另外注意：SystemUI 进程同样受 SELinux 限制 —— 实测它**不能**读写
+  `/data/local/tmp`（`Permission denied`），所以需要落盘的命令建议放在模块 App 的
+  私有目录或用 root 身份执行。
 
 #### 真机验证过的命令配方（OnePlus PKR110 / ColorOS 16）
 

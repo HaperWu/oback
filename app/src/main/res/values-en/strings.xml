@@ -54,6 +54,14 @@
     <string name="label_prevent_touch_through">Prevent touch-through</string>
     <string name="hint_prevent_touch_through">Turns the navigation bar window into a real touch target so tapping the gesture bar never hits the app underneath</string>
     <string name="label_log">Debug log</string>
+    <string name="label_keep_alive">Keep module in background</string>
+    <string name="hint_keep_alive">Runs a foreground service so custom commands with the user/root identity still work while the module app is not in the foreground (ColorOS blocks background starts by default).</string>
+    <string name="keepalive_status_running">Keep-alive service: running</string>
+    <string name="keepalive_status_stopped">Keep-alive service: stopped</string>
+    <string name="keepalive_channel_name">OBack keep-alive</string>
+    <string name="keepalive_channel_description">Keeps the module app alive so custom commands can still run</string>
+    <string name="keepalive_notification_title">OBack is running</string>
+    <string name="keepalive_notification_text">Keeping the module available to run custom commands</string>
     <string name="label_ripple">Gesture bar touch feedback</string>
     <string name="hint_ripple">Shows a white glow around the gesture bar while it is held (same as coloros-mod)</string>
     <string name="section_hide_icons">Launcher icon</string>

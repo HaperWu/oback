@@ -62,6 +62,14 @@
     <string name="label_prevent_touch_through">避免触摸穿透</string>
     <string name="hint_prevent_touch_through">把导航栏窗口变为可触摸目标，点按手势条不会再误触下层界面上的控件</string>
     <string name="label_log">调试日志</string>
+    <string name="label_keep_alive">保持模块在后台运行</string>
+    <string name="hint_keep_alive">启用后模块会常驻一个前台服务。这样「用户身份 / root 身份」的自定义命令在模块不在前台时也能执行（ColorOS 默认会拦截后台拉起模块）。</string>
+    <string name="keepalive_status_running">保活服务：运行中</string>
+    <string name="keepalive_status_stopped">保活服务：未运行</string>
+    <string name="keepalive_channel_name">OBack 保活服务</string>
+    <string name="keepalive_channel_description">用于在模块 App 不在前台时继续执行自定义命令</string>
+    <string name="keepalive_notification_title">OBack 正在运行</string>
+    <string name="keepalive_notification_text">保持模块可用，以便执行自定义命令</string>
     <string name="label_ripple">手势条触摸反馈</string>
     <string name="hint_ripple">按住手势条时显示一圈白色光晕（与 coloros-mod 的手势条反馈一致）</string>
     <string name="section_hide_icons">桌面图标</string>

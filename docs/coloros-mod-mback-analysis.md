@@ -492,3 +492,57 @@ I OBack : custom shell action finished (kind=0) exit=0 out=uid=0(root) gid=0(roo
 # 模块 App 侧
 I OBack : exec request from systemui: identity=2 cmd=id; echo host=$(hostname) 2>/dev/null; echo done
 ```
+
+### 11.7 「模块不在后台 → 命令不执行」的定位与修复（v1.6.1）
+
+**现象**：把自定义命令的执行身份设为「root 权限」后，只有在模块 App 处于后台/运行状态
+时命令才会执行；模块 App 不在后台时，日志里只有一句失败。
+
+**定位（真机日志）**：
+
+```
+W OplusAppStartupManager: prevent start io.github.haperwu.oback,
+  cmp ComponentInfo{io.github.haperwu.oback/io.github.haperwu.oback.core.ObSettingsProvider}
+  by contentprovider com.android.systemui callingUid 10235, scenePriority = 0
+W OBack : custom shell action failed (kind=0): java.lang.IllegalArgumentException:
+  Unknown authority io.github.haperwu.oback.settings
+```
+
+ColorOS 的 `OplusAppStartupManager` 判定「SystemUI 从后台拉起模块 App」属于禁止场景，
+于是 AMS 根本没有为模块 App 启动 Provider 进程 → 委派链路断掉 → 命令不执行。
+
+**修复（v1.6.1）**：
+
+1. **保活前台服务**（`core/ObKeepAliveService.kt`，`foregroundServiceType="specialUse"`）：
+   有槽位使用非「系统 UI 进程」身份时启动，让模块 App 进程常驻，Provider 一直在；
+   服务被杀后系统按 `START_STICKY` 自动重启。
+2. **兜底执行**：委派失败（`Unknown authority` / Provider 返回 null / 无上下文）时，
+   记录警告并退回 SystemUI 进程执行 —— 命令一定会跑，只是权限降级。
+3. **root 先就地试**：`su` 若在 SystemUI 进程里可用（用户给 SystemUI 也授了 root），
+   就地执行，不依赖模块 App。
+4. **输出抽干**：修掉 `execProcess()` 在进程退出后没有 join 读取线程导致的
+   「只记录到第一段输出」（`echo A; echo B` 只记录 `A`）。
+
+**真机验证**：
+
+```
+# 模块 App 存活 + 保活服务运行中（root 身份）
+I OBack : custom shell action (kind=0 identity=root): echo A; echo B; id -u; id -Z
+I OBack : custom shell action (kind=0): no su in systemui, delegating to module app
+I OBack : exec request from systemui: identity=2 cmd=echo A; echo B; id -u; id -Z
+I OBack : custom shell action finished (kind=0) exit=0 out=A | B | 0 | u:r:ksu:s0
+
+# 杀掉模块 App 进程后（保活服务被系统重启，pid 7377 → 7823）
+I OBack : exec request from systemui: identity=2 cmd=echo A; echo B; id -u; id -Z
+I OBack : custom shell action finished (kind=0) exit=0 out=A | B | 0 | u:r:ksu:s0
+
+# 模块 App 被强制停止（最坏情况）→ 兜底
+W OBack : custom shell action failed (kind=0): java.lang.IllegalArgumentException: Unknown authority …
+W OBack : custom shell action (kind=0): delegation failed, falling back to systemui process
+I OBack : custom shell action finished (kind=0) exit=0 out=A | B | 10235 | u:r:platform_app:s0:c512,c768
+```
+
+**顺带确认的 SELinux 事实**：SystemUI 进程（`u:r:platform_app`）**不能**读写
+`/data/local/tmp`（`ls: /data/local/tmp: Permission denied`、
+`sh: can't create …: Permission denied`），需要落盘的自定义命令应放在模块 App 的私有
+目录，或改用 root 身份执行。

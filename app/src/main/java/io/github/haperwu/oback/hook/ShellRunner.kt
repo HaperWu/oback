@@ -47,10 +47,19 @@ internal object ShellRunner {
         ObLog.i("custom shell action ($label identity=${identityName(identity)}): $cmd")
         try {
             executor.execute {
-                if (identity == ObConfig.IDENTITY_SYSTEMUI) {
-                    executeLocally(cmd, label)
-                } else {
-                    executeViaApp(cmd, label, identity)
+                when (identity) {
+                    ObConfig.IDENTITY_SYSTEMUI -> executeLocally(cmd, label)
+                    ObConfig.IDENTITY_ROOT -> executeAsRoot(cmd, label)
+                    else -> {
+                        // 用户身份：优先委派给模块 App；委派不了就地执行，保证命令一定会跑。
+                        if (!executeViaApp(cmd, label, identity)) {
+                            ObLog.w(
+                                "custom shell action ($label): delegation failed, " +
+                                    "falling back to systemui process"
+                            )
+                            executeLocally(cmd, label)
+                        }
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -72,18 +81,40 @@ internal object ShellRunner {
     }
 
     /**
+     * 以 root 身份执行。
+     *
+     * 优先**就地**尝试 `su`（如果用户给 SystemUI 也授了 root，就不必依赖模块 App）；
+     * SystemUI 进程里通常没有 `su`（挂载命名空间 + SELinux），这时委派给模块 App 进程执行；
+     * 委派也失败时退回就地执行，保证「命令一定会被执行」，只是权限降级。
+     */
+    private fun executeAsRoot(cmd: String, label: String) {
+        val local = ObExec.execWithSuOrNull(cmd)
+        if (local != null) {
+            report(local.exit, local.output, local.error, label)
+            return
+        }
+        ObLog.i("custom shell action ($label): no su in systemui, delegating to module app")
+        val delegated = executeViaApp(cmd, label, ObConfig.IDENTITY_ROOT)
+        if (delegated) return
+        ObLog.w("custom shell action ($label): delegation failed, falling back to systemui process")
+        executeLocally(cmd, label)
+    }
+
+    /**
      * 委派给模块 App 进程执行（用户身份 / root 身份）。
      *
      * 通过 `ContentResolver.call()` 走模块自己的 Provider，Provider 会校验
      * 调用方确实是 SystemUI 才执行。
+     *
+     * @return true 表示委派成功（结果已打印）
      */
-    private fun executeViaApp(cmd: String, label: String, identity: Int) {
+    private fun executeViaApp(cmd: String, label: String, identity: Int): Boolean {
         val context = ObApp.currentApplication()
         if (context == null) {
             ObLog.w("custom shell action failed ($label): no application context")
-            return
+            return false
         }
-        try {
+        return try {
             val bundle: Bundle? = context.contentResolver.call(
                 PROVIDER_URI,
                 ObExec.METHOD_EXEC,
@@ -92,21 +123,28 @@ internal object ShellRunner {
             )
             if (bundle == null) {
                 ObLog.w("custom shell action failed ($label): provider call returned null")
-                return
+                false
+            } else {
+                val exit = bundle.getInt(ObExec.RESULT_EXIT, -1)
+                val output = bundle.getString(ObExec.RESULT_OUTPUT).orEmpty()
+                val error = bundle.getString(ObExec.RESULT_ERROR)
+                report(exit, output, error, label)
+                true
             }
-            val exit = bundle.getInt(ObExec.RESULT_EXIT, -1)
-            val output = bundle.getString(ObExec.RESULT_OUTPUT).orEmpty()
-            val error = bundle.getString(ObExec.RESULT_ERROR)
-            report(exit, output, error, label)
         } catch (t: Throwable) {
+            // ColorOS 会在模块 App 不在后台时拦截后台拉起它的 Provider：
+            //   W OplusAppStartupManager: prevent start io.github.haperwu.oback …
+            // 这时 Provider 根本起不来 → Unknown authority。
             ObLog.w("custom shell action failed ($label): " + t)
+            false
         }
     }
 
     /** 统一打印执行结果。 */
     private fun report(exit: Int, output: String, error: String?, label: String) {
-        val text = output.trim().take(160)
-        val errorPart = if (error.isNullOrBlank()) "" else " err=${error.take(120)}"
+        // 输出里的换行会打断 logcat 的单行格式，这里压平成一行，方便检索。
+        val text = output.trim().replace("\n", " | ").take(160)
+        val errorPart = if (error.isNullOrBlank()) "" else " err=${error.replace("\n", " | ").take(120)}"
         ObLog.i(
             "custom shell action finished ($label) exit=$exit" +
                 (if (text.isEmpty()) "" else " out=$text") + errorPart

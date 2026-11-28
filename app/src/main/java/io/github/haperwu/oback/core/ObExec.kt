@@ -89,20 +89,41 @@ object ObExec {
 
     /** 用 `su -c` 以 root 身份执行；找不到 su 时给出明确提示。 */
     private fun executeWithSu(command: String): Result {
+        return execWithSuOrNull(command) ?: Result(
+            -1,
+            "",
+            "su 不可用：请确认已安装 KernelSU/Magisk，并给 OBack 授予 root 权限"
+        )
+    }
+
+    /**
+     * 尝试用 `su -c` 以 root 身份执行；**su 不可用**时返回 null（区别于「su 可用但命令失败」）。
+     *
+     * 用于「先在当前进程试 root，不行再委派」的场景：
+     * ColorOS 上只有被 KernelSU/Magisk 授权的应用才能在自己的挂载命名空间里看到 `su`，
+     * 所以 SystemUI 进程里通常拿不到它 —— 这时返回 null，交给上层改走委派通道。
+     */
+    fun execWithSuOrNull(command: String): Result? {
         for (path in SU_PATHS) {
             val result = try {
                 execProcess(listOf(path, "-c", command))
             } catch (t: Throwable) {
                 Result(-1, "", "cannot exec $path: $t")
             }
-            // su 存在但被拒绝授权时，退出码非 0 且输出里通常带提示；这种情况要如实报告。
-            if (result.error == null) return result
+            if (result.error != null) {
+                // su 二进制不存在 / 不可执行（ENOENT、inaccessible or not found…）→ 换下一个候选路径。
+                if (result.error.contains("inaccessible or not found") ||
+                    result.error.contains("No such file") ||
+                    result.error.contains("not found")
+                ) {
+                    continue
+                }
+                // 其它错误（例如 su 存在但授权被拒）：如实报告，不再尝试其它路径。
+                return result
+            }
+            return result
         }
-        return Result(
-            -1,
-            "",
-            "su 不可用：请确认已安装 KernelSU/Magisk，并给 OBack 授予 root 权限"
-        )
+        return null
     }
 
     /** 启动进程并收集输出（带超时与输出截断）。 */
@@ -117,7 +138,7 @@ object ObExec {
             val reader = Thread {
                 try {
                     BufferedReader(InputStreamReader(process!!.inputStream)).use { r ->
-                        val buffer = CharArray(128)
+                        val buffer = CharArray(1024)
                         while (output.length < MAX_OUTPUT_CHARS) {
                             val read = r.read(buffer)
                             if (read <= 0) break
@@ -134,8 +155,17 @@ object ObExec {
             val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
+                drain(reader)
                 return Result(-1, output.toString().trim(), "命令超时（${timeoutSeconds}s）")
             }
+            // ⚠️ 必须等读取线程把管道里的内容抽干再取结果：
+            // 进程退出后管道里可能还残留着后半段输出，不等待只会拿到第一段（曾经导致
+            // `echo A; echo B` 只记录到 A）。
+            drain(reader)
+            ObLog.v(
+                "exec: argv=${argv.joinToString(" ")} len=${output.length} " +
+                    "raw=${output.toString().replace("\n", " | ")}"
+            )
             return Result(process.exitValue(), output.toString().trim())
         } catch (t: Throwable) {
             return Result(-1, "", t.toString())
@@ -152,5 +182,14 @@ object ObExec {
     fun execExtras(command: String, identity: Int): Bundle = Bundle().apply {
         putString(EXTRA_COMMAND, command)
         putInt(EXTRA_IDENTITY, identity)
+    }
+
+    /** 等读取线程把管道抽干（最多 2 秒）。 */
+    private fun drain(reader: Thread) {
+        try {
+            reader.join(2000L)
+        } catch (ignored: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 }

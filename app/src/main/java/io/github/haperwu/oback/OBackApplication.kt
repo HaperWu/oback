@@ -2,6 +2,7 @@ package io.github.haperwu.oback
 
 import android.app.Application
 import io.github.haperwu.oback.core.ObConfig
+import io.github.haperwu.oback.core.ObKeepAliveService
 import io.github.haperwu.oback.core.ObLauncherIcon
 import io.github.haperwu.oback.core.ObRemoteSettings
 
@@ -28,5 +29,14 @@ class OBackApplication : Application() {
             this,
             ObConfig.readBool(prefs, ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
         )
+        // 保活服务：只要有手势槽位用了「用户身份 / root 身份」就重新拉起前台服务，
+        // 让模块 App 进程常驻（ColorOS 会拦截后台拉起模块 App，Provider 起不来命令就执行不了）。
+        if (ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE) &&
+            ObConfig.CMD_IDENTITY_KEYS.any {
+                ObConfig.readInt(prefs, it, ObConfig.DEFAULT_CMD_IDENTITY) != ObConfig.IDENTITY_SYSTEMUI
+            }
+        ) {
+            ObKeepAliveService.start(this)
+        }
     }
 }
