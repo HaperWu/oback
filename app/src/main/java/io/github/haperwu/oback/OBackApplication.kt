@@ -1,6 +1,8 @@
 package io.github.haperwu.oback
 
 import android.app.Application
+import io.github.haperwu.oback.core.ObConfig
+import io.github.haperwu.oback.core.ObLauncherIcon
 import io.github.haperwu.oback.core.ObRemoteSettings
 
 /**
@@ -20,5 +22,11 @@ class OBackApplication : Application() {
         ObRemoteSettings.register(this)
         // 进程起来就推一次，保证 SystemUI 重启后能拿到当前配置。
         ObRemoteSettings.publishCurrent(this)
+        // 「隐藏桌面图标」：每次进程启动都按配置对齐一次图标可见性。
+        val prefs = ObConfig.prefs(this)
+        ObLauncherIcon.apply(
+            this,
+            ObConfig.readBool(prefs, ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
+        )
     }
 }

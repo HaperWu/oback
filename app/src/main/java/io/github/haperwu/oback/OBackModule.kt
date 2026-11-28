@@ -43,17 +43,20 @@ class OBackModule : XposedModule() {
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
-        if (param.packageName != SYSTEM_UI_PACKAGE) return
         val classLoader = param.classLoader
         if (classLoader == null) {
-            ObLog.w("SystemUI class loader unavailable")
+            ObLog.w("class loader unavailable: " + param.packageName)
             return
         }
-        MBackHooks.hookSystemUi(classLoader)
-        // 配置读取只对真正需要它的进程启动（system_server 里没有 ContentProvider 客户端）。
-        ObSettingsClient.start()
-        // 「避免手势区域点击穿透」开关变化时，重新下发导航栏窗口的触摸区域设置。
-        NavWindowTouchTargetHooks.startWatcher()
+        when (param.packageName) {
+            SYSTEM_UI_PACKAGE -> {
+                MBackHooks.hookSystemUi(classLoader)
+                // 配置读取只对真正需要它的进程启动（system_server 里没有 ContentProvider 客户端）。
+                ObSettingsClient.start()
+                // 「避免手势区域点击穿透」开关变化时，重新下发导航栏窗口的触摸区域设置。
+                NavWindowTouchTargetHooks.startWatcher()
+            }
+        }
     }
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {

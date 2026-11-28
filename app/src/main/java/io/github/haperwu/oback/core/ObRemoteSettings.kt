@@ -67,6 +67,14 @@ object ObRemoteSettings {
             val local = ObConfig.prefs(context)
             val remote = bound.getRemotePreferences(ObConfig.REMOTE_GROUP)
             val editor = remote.edit()
+            // 清掉远端里已经不存在的旧配置项（改名 / 删除功能后留下的残留），
+            // 否则远端与本地键集合不一致，会让配置通道反复判定为「有变化」。
+            val localKeys = local.all.keys
+            for (key in remote.all.keys) {
+                if (key !in localKeys) {
+                    editor.remove(key)
+                }
+            }
             for ((key, value) in local.all) {
                 when (value) {
                     is Int -> editor.putInt(key, value)
@@ -93,14 +101,23 @@ object ObRemoteSettings {
         try {
             val local = ObConfig.prefs(context)
             val payload = Bundle()
+            val text = Bundle()
+            var count = 0
             for ((key, value) in local.all) {
-                payload.putInt(key, ObConfig.toInt(value))
+                if (value is String) {
+                    // 字符串型配置（自定义 shell 命令）单独走一个 Bundle。
+                    text.putString(key, value)
+                } else {
+                    payload.putInt(key, ObConfig.toInt(value))
+                }
+                count++
             }
             val intent = Intent(ObConfig.ACTION_CONFIG_CHANGED)
             intent.setPackage(ObConfig.TARGET_SYSTEMUI)
             intent.putExtra(ObConfig.EXTRA_KEYS, payload)
+            intent.putExtra(ObConfig.EXTRA_TEXT, text)
             context.sendBroadcast(intent)
-            ObLog.i("settings broadcast sent: " + local.all.size + " keys")
+            ObLog.i("settings broadcast sent: " + count + " keys")
         } catch (t: Throwable) {
             ObLog.w("settings broadcast failed: " + t)
         }

@@ -40,7 +40,7 @@ internal object MBackRipple {
             surface.update()
             surface.showAnimated()
             ObLog.v(
-                "ripple shown host=${surface.hostName()} size=${surface.width}x${surface.height} " +
+                "ripple shown host=${surface.hostName()} size=${surface.layoutWidth()}x${surface.layoutHeight()} " +
                     "at (${surface.x.toInt()},${surface.y.toInt()})"
             )
         } catch (t: Throwable) {
@@ -151,6 +151,11 @@ internal object MBackRipple {
         fun hostName(): String = host.javaClass.simpleName
 
         /** 按手柄实际位置与尺寸摆放覆盖层（与 coloros-mod 的 update() 一致）。 */
+        /** 覆盖层实际布局的宽高（视图本身要等 layout 才有 size，这里用计算值）。 */
+        fun layoutWidth(): Int = layoutParams?.width ?: width
+
+        fun layoutHeight(): Int = layoutParams?.height ?: height
+
         fun update() {
             if (parent !== host) return
             val padding = MBackViews.bandPaddingPx()

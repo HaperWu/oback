@@ -154,6 +154,11 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_prevent_touch_through` | 避免触摸穿透 | `true` | 点按手势条时不再穿透到下层界面（详见 §6 第 9 条）；关闭后恢复 ColorOS 原始行为 |
 | `mback_ripple_enabled` | 手势条触摸反馈 | `true` | 按住手势条时在条上显示一圈白色光晕（与 coloros-mod 一致，详见 §6 第 11 条） |
 | `mback_log` | 调试日志 | `false` | 输出 `OBack` TAG 的详细日志 |
+| `mback_cmd_tap` | 轻触 → 自定义命令 | 空 | 当「轻触手势条」动作选 **自定义 Shell** 时执行的 shell 命令 |
+| `mback_cmd_double_tap` | 双击 → 自定义命令 | 空 | 同上（双击） |
+| `mback_cmd_press` | 按压 → 自定义命令 | 空 | 同上（按压） |
+| `mback_cmd_long_press` | 长按 → 自定义命令 | 空 | 同上（长按） |
+| `mback_hide_icon_enabled` | 隐藏 OBack 桌面图标 | `false` | 从桌面与应用抽屉里隐藏 OBack 自己的图标（模块照常工作） |
 | `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
 > 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
@@ -184,6 +189,42 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 > 切主题不会影响手势行为。
 
 ---
+
+### 5.2 自定义 Shell 动作
+
+四个动作（轻触 / 双击 / 按压 / 长按）除了「不执行 / 返回 / 回桌面 / 最近任务」外，
+还多了一个 **「自定义 Shell」** 选项：
+
+1. 在「动作配置」里把对应动作改成 **自定义 Shell**；
+2. 该动作下方会出现一个命令输入框，填入要执行的 shell 命令；
+3. 手势触发时，命令在 **SystemUI 进程**里以 `sh -c` 执行（10 秒超时，输出截断到
+   256 字符并写进 `OBack` 日志）。
+
+示例：
+
+```bash
+# 回桌面并静音媒体
+input keyevent KEYCODE_HOME
+media volume --stream 3 --set 0
+
+# 打开一个设置页
+am start -a android.settings.SETTINGS
+```
+
+> ⚠️ 该命令运行在系统 UI 进程（`system` 用户）里，权限很高，请只填写自己信任的命令。
+> 受 SELinux 限制，`system` 用户无法写 `/data/local/tmp`、`/data/system` 等路径，
+> 日志里会看到 `Permission denied`，这属于系统策略而非模块故障。
+
+### 5.3 隐藏 OBack 的桌面图标
+
+打开后，模块 App 会被禁用带 `LAUNCHER` 的 activity-alias（`.ui.ConfigActivityLauncher`），
+于是桌面和应用抽屉里不再显示 OBack 的图标。
+
+- 模块照常被 LSPosed 加载，功能不受影响；
+- 设置页仍能从 LSPosed 管理器打开（管理器走的是
+  `de.robv.android.xposed.category.MODULE_SETTINGS`，对应的是真正的 Activity，不是别名）；
+- 关掉开关图标立刻回来；
+- **不需要** `com.android.launcher` 作用域，也不需要 Hook 桌面进程。
 
 ## 6. 已知限制
 
@@ -405,6 +446,11 @@ I OBack: settings refreshed from remote: 11 keys
 
 ---
 
+10. **自定义 Shell 命令**：命令在 SystemUI 进程（`system` 用户）中执行，权限很高；
+    请只写自己信任的命令，并注意 SELinux 会拦掉大部分写文件操作。
+11. **隐藏桌面图标**：启用后 OBack 图标从桌面消失，只能从 LSPosed 管理器进设置页；
+    重装 APK 后系统会复位组件状态，模块会在下次启动时自动按配置恢复。
+
 ## 10. 目录结构
 
 ```
@@ -427,8 +473,10 @@ oback/
         │   ├── OBackApplication.kt     # 模块 App 侧：向框架下发远端配置
         │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置、主题常量
         │   │   ├── ObTheme.kt          # 主题样式常量（MD3 / Miuix）与配置 key
-        │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透、触摸反馈
+        │   │   ├── ObLauncherIcon.kt   # 隐藏 / 显示 OBack 自己的桌面图标（禁用 LAUNCHER 别名）
+        │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透、触摸反馈、自定义命令
         │   │   ├── MBackRipple.kt      # 手势条触摸反馈（复刻 coloros-mod 的 MBackSurface）
+        │   │   ├── ShellRunner.kt      # 自定义 Shell 动作执行器（sh -c，10 秒超时）
         │   └── ui/                     # 配置界面（Compose 双主题）
         │       ├── ConfigActivity.kt   # ComponentActivity + setContent { ObThemeRoot(state) }
         │       ├── ThemeEngine.kt      # 主题根：MaterialTheme ↔ MiuixTheme 分发

@@ -332,13 +332,29 @@ internal object MBackEngine {
         MBackClaims.markConsumed(downTime)
         vibrate(handle, kind)
         ObLog.i("action=${actionName(action)} kind=$kind")
+        if (action == ObConfig.ACTION_CUSTOM) {
+            // 自定义 shell 命令：交给后台线程执行，绝不在这里阻塞手势线程。
+            val slot = slotOf(kind)
+            val command = ObSettingsClient.string(ObConfig.CMD_KEYS[slot], "")
+            ShellRunner.run(command, "kind=$kind")
+            return
+        }
         MBackNavigator.navigate(handle, action)
+    }
+
+    /** 手势槽位 → 命令配置下标。 */
+    private fun slotOf(kind: Int): Int = when (kind) {
+        ACTION_TAP -> ObConfig.SLOT_TAP
+        ACTION_DOUBLE_TAP -> ObConfig.SLOT_DOUBLE_TAP
+        ACTION_PRESS -> ObConfig.SLOT_PRESS
+        else -> ObConfig.SLOT_LONG_PRESS
     }
 
     private fun actionName(action: Int): String = when (action) {
         ObConfig.ACTION_BACK -> "BACK"
         ObConfig.ACTION_HOME -> "HOME"
         ObConfig.ACTION_RECENTS -> "RECENTS"
+        ObConfig.ACTION_CUSTOM -> "CUSTOM"
         else -> "NONE"
     }
 

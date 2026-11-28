@@ -2,6 +2,36 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.4.0] - 2026-11-28
+
+### 新增
+- **自定义 Shell 动作**：轻触 / 双击 / 按压 / 长按四个动作新增「自定义 Shell」选项，
+  配套 `mback_cmd_tap` / `mback_cmd_double_tap` / `mback_cmd_press` / `mback_cmd_long_press`
+  四个配置项。命令在 SystemUI 进程里以 `sh -c` 执行（10 秒超时，输出截断 256 字符）。
+- **隐藏 OBack 自己的桌面图标**（`mback_hide_icon_enabled`，默认关闭）：
+  禁用带 `LAUNCHER` 的 activity-alias，桌面 / 应用抽屉不再显示 OBack 图标，
+  模块照常工作、设置页仍可从 LSPosed 管理器打开。**不需要** `com.android.launcher` 作用域。
+- 主题切换行按参考稿重做：MD3 用「图标 + 界面风格 + 选择应用的界面风格 + 当前值」，
+  Miuix 用 `OverlayDropdownPreference` + startAction 图标。
+- 新增矢量图标 `res/drawable/ic_style_theme.xml`。
+
+### 变更
+- 设置下发通道扩展为「数值 + 字符串」两类（`EXTRA_KEYS` / `EXTRA_TEXT`），
+  ContentProvider 增加第三列 `s` 以传递字符串配置。
+- 模块作用域收敛为 `com.android.systemui` + `system` + `android`（不再需要 launcher）。
+- 版本号 1.4.0（versionCode 5），`module.prop` 同步。
+
+### 修复
+- `ObSettingsClient` 只在配置内容真正变化时才回调监听者，修掉 5 秒轮询导致的
+  回调风暴（日志里每 5 秒一条「config changed」）。
+- 手势条触摸反馈的日志改为打印计算尺寸（原先首次按下未 layout 时显示 0x0）。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）
+- 自定义 Shell：`action=CUSTOM kind=0` → `custom shell action finished (kind=0) exit=141 out=uid=10235(u0_a235) ...`。
+- 隐藏图标：`dumpsys package io.github.haperwu.oback` → `disabledComponents: io.github.haperwu.oback.ui.ConfigActivityLauncher`；
+  关闭后该行消失，日志 `launcher icon shown` / `launcher icon hidden`。
+- `MODULE_SETTINGS` 意图在图标隐藏状态下仍可正常启动设置页。
+
 ## [1.3.0] - 2026-11-28
 
 ### 新增
@@ -175,6 +205,7 @@
 - 不支持平板任务栏 mBack、coloros-mod 的水波纹浮层与多任务接管逻辑。
 - 编译/目标 SDK 为 37（与 coloros-mod 一致；libxposed AAR 元数据要求 compileSdk ≥ 37）。
 
+[1.4.0]: https://github.com/HaperWu/oback/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/HaperWu/oback/releases/tag/v1.3.0
 [1.2.0]: https://github.com/HaperWu/oback/releases/tag/v1.2.0
 [1.1.0]: https://github.com/HaperWu/oback/releases/tag/v1.1.0

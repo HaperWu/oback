@@ -36,6 +36,9 @@ object ObConfig {
     /** 广播里携带配置值的 extra key（Bundle&lt;String, Int&gt;）。 */
     const val EXTRA_KEYS = "io.github.haperwu.oback.extra.KEYS"
 
+    /** 广播里携带字符串型配置（自定义 shell 命令）的 extra key（Bundle&lt;String, String&gt;）。 */
+    const val EXTRA_TEXT = "io.github.haperwu.oback.extra.TEXT"
+
     /** 推送配置的目标进程（ColorOS SystemUI）。 */
     const val TARGET_SYSTEMUI = "com.android.systemui"
 
@@ -90,12 +93,57 @@ object ObConfig {
     /** 详细日志。 */
     const val KEY_LOG = "mback_log"
 
+    // ---------------- 隐藏桌面图标 ----------------
+
+    /**
+     * 「隐藏 OBack 自己的桌面图标」开关。
+     *
+     * 打开后模块 App 会被禁用 LAUNCHER 别名，桌面（以及应用抽屉）里
+     * 就不再显示 OBack 的图标；模块本身照常工作，也仍能从
+     * LSPosed 管理器里打开设置页。
+     */
+    const val KEY_HIDE_ICON = "mback_hide_icon_enabled"
+
+    // ---------------- 自定义 shell 命令 ----------------
+
+    /**
+     * 「自定义 Shell」动作的命令（按手势槽位各一条）。
+     *
+     * 命令在**被 Hook 的进程**（ColorOS SystemUI，system 用户）中以
+     * `sh -c "<命令>"` 执行，因此等价于以 system 权限运行脚本 ——
+     * 只应填写自己信任的命令。
+     */
+    const val KEY_CMD_TAP = "mback_cmd_tap"
+    const val KEY_CMD_DOUBLE_TAP = "mback_cmd_double_tap"
+    const val KEY_CMD_PRESS = "mback_cmd_press"
+    const val KEY_CMD_LONG_PRESS = "mback_cmd_long_press"
+
+    // ---------------- 动作槽位 ----------------
+
+    /** 槽位：轻触。 */
+    const val SLOT_TAP = 0
+
+    /** 槽位：双击。 */
+    const val SLOT_DOUBLE_TAP = 1
+
+    /** 槽位：按压。 */
+    const val SLOT_PRESS = 2
+
+    /** 槽位：长按。 */
+    const val SLOT_LONG_PRESS = 3
+
+    /** 槽位 → 自定义命令配置 key。 */
+    val CMD_KEYS = arrayOf(KEY_CMD_TAP, KEY_CMD_DOUBLE_TAP, KEY_CMD_PRESS, KEY_CMD_LONG_PRESS)
+
     // ---------------- 动作编码 ----------------
 
     const val ACTION_NONE = 0
     const val ACTION_BACK = 1
     const val ACTION_HOME = 2
     const val ACTION_RECENTS = 3
+
+    /** 自定义 shell 命令（由配置里的命令决定）。 */
+    const val ACTION_CUSTOM = 4
 
     // ---------------- 默认值 ----------------
 
@@ -112,6 +160,7 @@ object ObConfig {
     const val DEFAULT_PREVENT_TOUCH_THROUGH = true
     const val DEFAULT_RIPPLE = true
     const val DEFAULT_LOG = false
+    const val DEFAULT_HIDE_ICON = false
 
     /**
      * 设备保护存储（direct boot）下的 SharedPreferences。
@@ -151,6 +200,12 @@ object ObConfig {
             is String -> value == "1" || value.equals("true", ignoreCase = true)
             else -> default
         }
+    }
+
+    /** 读取字符串型配置（自定义 shell 命令），缺失时返回默认值。 */
+    fun readString(prefs: SharedPreferences, key: String, default: String = ""): String {
+        if (!prefs.contains(key)) return default
+        return prefs.all[key] as? String ?: default
     }
 
     /** 全部配置的通知 URI（被 Hook 的进程用它注册 ContentObserver）。 */

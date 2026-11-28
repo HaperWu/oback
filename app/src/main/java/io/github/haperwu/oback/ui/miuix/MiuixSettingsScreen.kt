@@ -4,25 +4,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.haperwu.oback.BuildConfig
 import io.github.haperwu.oback.R
+import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObTheme
 import io.github.haperwu.oback.ui.ObSettingsState
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -59,16 +68,22 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
         ) {
             // ---------------------------------------------------- 外观
             SmallTitle(stringResource(R.string.section_appearance))
-            RadioButtonPreference(
-                title = stringResource(R.string.theme_md3),
+            OverlayDropdownPreference(
+                items = listOf(
+                    stringResource(R.string.theme_md3),
+                    stringResource(R.string.theme_miuix)
+                ),
+                selectedIndex = if (state.themeStyle == ObTheme.STYLE_MIUIX) 1 else 0,
+                title = stringResource(R.string.label_theme_style),
                 summary = stringResource(R.string.hint_theme_style),
-                selected = state.themeStyle == ObTheme.STYLE_MD3,
-                onClick = { state.updateThemeStyle(ObTheme.STYLE_MD3) }
-            )
-            RadioButtonPreference(
-                title = stringResource(R.string.theme_miuix),
-                selected = state.themeStyle == ObTheme.STYLE_MIUIX,
-                onClick = { state.updateThemeStyle(ObTheme.STYLE_MIUIX) }
+                startAction = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_style_theme),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                onSelectedIndexChange = { state.updateThemeStyle(it) }
             )
 
             // ---------------------------------------------------- 总开关
@@ -89,6 +104,9 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_action_tap),
                 onSelectedIndexChange = { state.updateActionTap(it) }
             )
+            if (state.actionTap == ObConfig.ACTION_CUSTOM) {
+                CommandField(state.cmdTap, state::updateCmdTap)
+            }
             OverlayDropdownPreference(
                 items = actionLabels,
                 selectedIndex = state.actionDoubleTap,
@@ -96,6 +114,9 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_action_double_tap),
                 onSelectedIndexChange = { state.updateActionDoubleTap(it) }
             )
+            if (state.actionDoubleTap == ObConfig.ACTION_CUSTOM) {
+                CommandField(state.cmdDoubleTap, state::updateCmdDoubleTap)
+            }
             OverlayDropdownPreference(
                 items = actionLabels,
                 selectedIndex = state.actionPress,
@@ -103,6 +124,9 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_action_press),
                 onSelectedIndexChange = { state.updateActionPress(it) }
             )
+            if (state.actionPress == ObConfig.ACTION_CUSTOM) {
+                CommandField(state.cmdPress, state::updateCmdPress)
+            }
             OverlayDropdownPreference(
                 items = actionLabels,
                 selectedIndex = state.actionLongPress,
@@ -110,6 +134,9 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_action_long_press),
                 onSelectedIndexChange = { state.updateActionLongPress(it) }
             )
+            if (state.actionLongPress == ObConfig.ACTION_CUSTOM) {
+                CommandField(state.cmdLongPress, state::updateCmdLongPress)
+            }
 
             // ---------------------------------------------------- 参数
             SmallTitle(stringResource(R.string.section_parameter))
@@ -177,6 +204,15 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_log)
             )
 
+            // ---------------------------------------------------- 隐藏桌面图标
+            SmallTitle(stringResource(R.string.section_hide_icons))
+            SwitchPreference(
+                checked = state.hideIconEnabled,
+                onCheckedChange = state::updateHideIconEnabled,
+                title = stringResource(R.string.label_hide_icon),
+                summary = stringResource(R.string.hint_hide_icon)
+            )
+
             // ---------------------------------------------------- 关于
             SmallTitle(stringResource(R.string.section_about))
             Card(
@@ -202,5 +238,33 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 )
             }
         }
+    }
+}
+
+/** 「自定义 Shell」动作的命令输入框。 */
+@Composable
+private fun CommandField(value: String, onValueChange: (String) -> Unit) {
+    // androidx 1.13 的 rememberTextFieldState(initialText, initialSelection) 没有 onValueChange，
+    // 这里用 snapshotFlow 监听文本变化再回写配置。
+    val fieldState = rememberTextFieldState(initialText = value)
+    val latest by rememberUpdatedState(value)
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }
+            .collect { text ->
+                if (text != latest) onValueChange(text)
+            }
+    }
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        TextField(
+            state = fieldState,
+            label = stringResource(R.string.label_custom_command),
+            useLabelAsPlaceholder = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = stringResource(R.string.hint_custom_warning),
+            style = MiuixTheme.textStyles.footnote2,
+            modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「界面风格」行的图标：显示器 + 终端提示符。
+  纯黑填充，由 Compose 侧 tint 成主题色（MD3 用 onSecondaryContainer，Miuix 用默认前景色）。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 屏幕外框（圆角矩形，evenOdd 挖空） -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M4,4h16a2,2 0 0 1 2,2v9a2,2 0 0 1 -2,2h-16a2,2 0 0 1 -2,-2v-9a2,2 0 0 1 2,-2zM4,6v9h16v-9z" />
+
+    <!-- 底座 -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10.2,17.4h3.6v1.2h-3.6zM7.6,19.8h8.8v1.4h-8.8z" />
+
+    <!-- 提示符 &gt; -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.9,9.3l1.4,-1.4 3.1,3.1 -3.1,3.1 -1.4,-1.4 1.7,-1.7z" />
+
+    <!-- 光标下划线 _ -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.4,13.1h5.2v1.6h-5.2z" />
+</vector>

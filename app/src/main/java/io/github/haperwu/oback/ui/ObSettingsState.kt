@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.haperwu.oback.core.ObConfig
+import io.github.haperwu.oback.core.ObLauncherIcon
 import io.github.haperwu.oback.core.ObRemoteSettings
 import io.github.haperwu.oback.core.ObTheme
 
@@ -68,6 +69,12 @@ class ObSettingsState(context: Context) {
     )
         private set
 
+    /** 「隐藏 OBack 自己的桌面图标」开关。 */
+    var hideIconEnabled by mutableStateOf(
+        ObConfig.readBool(prefs, ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
+    )
+        private set
+
     // --------------------------------------------------------------- 动作
 
     var actionTap by mutableIntStateOf(
@@ -88,6 +95,24 @@ class ObSettingsState(context: Context) {
     var actionLongPress by mutableIntStateOf(
         ObConfig.readInt(prefs, ObConfig.KEY_ACTION_LONG_PRESS, ObConfig.DEFAULT_ACTION_LONG_PRESS)
     )
+        private set
+
+    // --------------------------------------------------------------- 自定义命令
+
+    /** 自定义 shell 命令：轻触。 */
+    var cmdTap by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_TAP))
+        private set
+
+    /** 自定义 shell 命令：双击。 */
+    var cmdDoubleTap by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP))
+        private set
+
+    /** 自定义 shell 命令：按压。 */
+    var cmdPress by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS))
+        private set
+
+    /** 自定义 shell 命令：长按。 */
+    var cmdLongPress by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS))
         private set
 
     // --------------------------------------------------------------- 参数
@@ -147,6 +172,13 @@ class ObSettingsState(context: Context) {
         save { putBoolean(ObConfig.KEY_RIPPLE, value) }
     }
 
+    fun updateHideIconEnabled(value: Boolean) {
+        hideIconEnabled = value
+        // 立刻生效：禁用 / 启用 LAUNCHER 别名。
+        ObLauncherIcon.apply(appContext, value)
+        save { putBoolean(ObConfig.KEY_HIDE_ICON, value) }
+    }
+
     fun updateActionTap(value: Int) {
         actionTap = value
         save { putInt(ObConfig.KEY_ACTION_TAP, value) }
@@ -165,6 +197,30 @@ class ObSettingsState(context: Context) {
     fun updateActionLongPress(value: Int) {
         actionLongPress = value
         save { putInt(ObConfig.KEY_ACTION_LONG_PRESS, value) }
+    }
+
+    fun updateCmdTap(value: String) {
+        if (value == cmdTap) return
+        cmdTap = value
+        save { putString(ObConfig.KEY_CMD_TAP, value) }
+    }
+
+    fun updateCmdDoubleTap(value: String) {
+        if (value == cmdDoubleTap) return
+        cmdDoubleTap = value
+        save { putString(ObConfig.KEY_CMD_DOUBLE_TAP, value) }
+    }
+
+    fun updateCmdPress(value: String) {
+        if (value == cmdPress) return
+        cmdPress = value
+        save { putString(ObConfig.KEY_CMD_PRESS, value) }
+    }
+
+    fun updateCmdLongPress(value: String) {
+        if (value == cmdLongPress) return
+        cmdLongPress = value
+        save { putString(ObConfig.KEY_CMD_LONG_PRESS, value) }
     }
 
     /**
@@ -217,7 +273,12 @@ class ObSettingsState(context: Context) {
             )
             .putBoolean(ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
             .putBoolean(ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
+            .putBoolean(ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
             .putInt(ObTheme.KEY_THEME_STYLE, ObTheme.DEFAULT_THEME_STYLE)
+            .putString(ObConfig.KEY_CMD_TAP, "")
+            .putString(ObConfig.KEY_CMD_DOUBLE_TAP, "")
+            .putString(ObConfig.KEY_CMD_PRESS, "")
+            .putString(ObConfig.KEY_CMD_LONG_PRESS, "")
             .apply()
 
         // 重新读回，保证界面与磁盘一致
@@ -245,8 +306,19 @@ class ObSettingsState(context: Context) {
         )
         logEnabled = ObConfig.readBool(prefs, ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
         rippleEnabled = ObConfig.readBool(prefs, ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
+        hideIconEnabled =
+            ObConfig.readBool(prefs, ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
+        cmdTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_TAP)
+        cmdDoubleTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP)
+        cmdPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS)
+        cmdLongPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS)
 
         publish()
+    }
+
+    init {
+        // 重装 / 系统复位后，组件的启用状态可能与配置不一致，这里对齐一次。
+        ObLauncherIcon.apply(appContext, hideIconEnabled)
     }
 
     // --------------------------------------------------------------- 内部

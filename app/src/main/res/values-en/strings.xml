@@ -12,9 +12,9 @@
     <string name="section_other">Misc</string>
     <string name="section_about">About</string>
 
-    <string name="label_theme_style">Design style</string>
-    <string name="hint_theme_style">Pick Material 3 or Miuix; the switch applies instantly without a restart</string>
-    <string name="theme_md3">Material 3</string>
+    <string name="label_theme_style">Interface style</string>
+    <string name="hint_theme_style">Choose the interface style of the app</string>
+    <string name="theme_md3">Material</string>
     <string name="theme_miuix">Miuix</string>
 
     <string name="label_enabled">Enable mBack</string>
@@ -28,6 +28,10 @@
     <string name="hint_action_press">Action executed when the bar is held briefly and released</string>
     <string name="label_action_long_press">Long press the bar</string>
     <string name="hint_action_long_press">Action fired at the system long-press threshold (500 ms)</string>
+
+    <string name="label_custom_command">Custom command</string>
+    <string name="hint_custom_command">Shell command executed by this gesture (run through sh -c)</string>
+    <string name="hint_custom_warning">The command runs inside the System UI process (system user) with high privileges; only enter commands you trust</string>
 
     <string name="label_double_tap_interval">Double-tap window</string>
     <string name="hint_double_tap_interval">Two taps closer than this are treated as a double tap; at the minimum a tap fires immediately</string>
@@ -47,12 +51,16 @@
     <string name="label_log">Debug log</string>
     <string name="label_ripple">Gesture bar touch feedback</string>
     <string name="hint_ripple">Shows a white glow around the gesture bar while it is held (same as coloros-mod)</string>
+    <string name="section_hide_icons">Launcher icon</string>
+    <string name="label_hide_icon">Hide OBack launcher icon</string>
+    <string name="hint_hide_icon">Removes OBack\'s own icon from the home screen and app drawer; the module keeps working and the settings page stays reachable from LSPosed</string>
     <string name="hint_log">Emit verbose OBack logs (logcat -s OBack)</string>
 
     <string name="action_none">Do nothing</string>
     <string name="action_back">Back</string>
     <string name="action_home">Home</string>
     <string name="action_recents">Recents</string>
+    <string name="action_custom">Custom shell</string>
 
     <string name="about_version">Version: %1$s (%2$d)</string>
     <string name="about_scope">Scope: System UI (com.android.systemui) + system framework (system)</string>

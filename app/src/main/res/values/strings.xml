@@ -15,9 +15,9 @@
     <string name="section_about">关于</string>
 
     <!-- 外观 -->
-    <string name="label_theme_style">设计风格</string>
-    <string name="hint_theme_style">选择 Material 3 或 Miuix 风格，切换后立即生效，无需重启</string>
-    <string name="theme_md3">Material 3</string>
+    <string name="label_theme_style">界面风格</string>
+    <string name="hint_theme_style">选择应用的界面风格</string>
+    <string name="theme_md3">Material</string>
     <string name="theme_miuix">Miuix</string>
 
     <!-- 开关 -->
@@ -33,6 +33,11 @@
     <string name="hint_action_press">按住一小段时间后松开执行的动作</string>
     <string name="label_action_long_press">长按手势条</string>
     <string name="hint_action_long_press">按住达到系统长按时长（500ms）时立即执行的动作</string>
+
+    <!-- 自定义 shell 命令 -->
+    <string name="label_custom_command">自定义命令</string>
+    <string name="hint_custom_command">该手势触发时执行的 shell 命令（以 sh -c 运行）</string>
+    <string name="hint_custom_warning">命令在系统 UI 进程（system 用户）中执行，权限很高，请只填写自己信任的命令</string>
 
     <!-- 参数 -->
     <string name="label_double_tap_interval">双击判定窗口</string>
@@ -54,6 +59,9 @@
     <string name="label_log">调试日志</string>
     <string name="label_ripple">手势条触摸反馈</string>
     <string name="hint_ripple">按住手势条时显示一圈白色光晕（与 coloros-mod 的手势条反馈一致）</string>
+    <string name="section_hide_icons">桌面图标</string>
+    <string name="label_hide_icon">隐藏 OBack 的桌面图标</string>
+    <string name="hint_hide_icon">从桌面与应用抽屉里隐藏 OBack 自己的图标；模块照常运行，设置页仍可从 LSPosed 管理器打开</string>
     <string name="hint_log">输出 OBack TAG 的详细日志（logcat -s OBack）</string>
 
     <!-- 动作名称 -->
@@ -61,12 +69,14 @@
     <string name="action_back">返回</string>
     <string name="action_home">回桌面</string>
     <string name="action_recents">最近任务</string>
+    <string name="action_custom">自定义 Shell</string>
 
     <string-array name="action_labels">
         <item>@string/action_none</item>
         <item>@string/action_back</item>
         <item>@string/action_home</item>
         <item>@string/action_recents</item>
+        <item>@string/action_custom</item>
     </string-array>
 
     <!-- 关于 -->

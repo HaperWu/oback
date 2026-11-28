@@ -371,3 +371,51 @@ OBack 改为在手势 DOWN 时首次创建覆盖层，之后复用（覆盖层�
   （条中心像素 `(2,4,19)` → `(55,56,68)`，最大通道差 53）。
 - 关闭 `mback_ripple_enabled` 后：像素差 0，日志不再出现 `ripple shown`。
 - 四类手势与上滑取消均不受影响；SystemUI 无崩溃。
+
+
+## 11. v1.4.0 新增：自定义 Shell 动作与「隐藏 OBack 自己的桌面图标」
+
+### 11.1 自定义 Shell 动作
+
+| 层次 | 实现 |
+| --- | --- |
+| 配置 | `ObConfig.KEY_CMD_TAP / KEY_CMD_DOUBLE_TAP / KEY_CMD_PRESS / KEY_CMD_LONG_PRESS`，动作为 `ACTION_CUSTOM = 4` |
+| 存储 | ContentProvider 增加第三列 `s` 传字符串；远端偏好 `putString`；广播拆成 `EXTRA_KEYS` / `EXTRA_TEXT` 两个 Bundle |
+| 执行 | `hook/ShellRunner.kt`：守护线程 + `ProcessBuilder("sh","-c",cmd)`，10 秒超时后 `destroyForcibly`，输出截断 256 字符写日志 |
+| 触发 | `MBackEngine.perform()` 读到 `ACTION_CUSTOM` → `ShellRunner.run(...)` 并 return（不再走导航注入） |
+
+命令在 **SystemUI 进程**（`system` 用户，SELinux 域 `system_app`）中执行，因此：
+
+- 能力很强（能 `input` / `am` / `settings` 等）；
+- 但写文件被 SELinux 拦（`/data/local/tmp`、`/data/system` 均 `Permission denied`），
+  这一点在 README 与日志里都做了说明。
+
+### 11.2 「隐藏 OBack 自己的桌面图标」
+
+需求澄清（用户原话）：「隐藏应用图标是隐藏 oback 本身不是隐藏其他应用，所以不用作用于 launcher」。
+因此 **不需要** Hook 桌面进程，也 **不需要** `com.android.launcher` 作用域。
+
+实现（`core/ObLauncherIcon.kt`）：
+
+```kotlin
+val component = ComponentName(context.packageName, "io.github.haperwu.oback.ui.ConfigActivityLauncher")
+context.packageManager.setComponentEnabledSetting(
+    component,
+    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,   // 隐藏
+    PackageManager.DONT_KILL_APP
+)
+```
+
+- 被禁用的是带 `LAUNCHER` intent-filter 的 **activity-alias**，系统桌面 / 应用抽屉
+  会把它从图标列表里去掉；
+- LSPosed 管理器打开设置页走的是 `de.robv.android.xposed.category.MODULE_SETTINGS`
+  → `.ui.ConfigActivity`（真正的 Activity），不受别名禁用影响；
+- `OBackApplication.onCreate` 与 `ObSettingsState` 初始化时都会按配置对齐一次，
+  兼容「重装 APK 后组件状态被系统复位」的情况。
+
+### 11.3 与 coloros-mod 的差异
+
+| 能力 | coloros-mod | OBack |
+| --- | --- | --- |
+| 自定义动作 | 无（只有 返回 / 桌面 / 多任务） | 有：四类手势各可绑定一条自定义 shell 命令 |
+| 隐藏桌面图标 | 无 | 有：隐藏 OBack 自身图标（不涉及 launcher 作用域） |

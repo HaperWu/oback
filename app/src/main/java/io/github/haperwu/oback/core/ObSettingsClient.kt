@@ -29,7 +29,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object ObSettingsClient {
 
-    private val values = ConcurrentHashMap<String, Int>()
+    /**
+     * 配置快照。
+     *
+     * 数值型配置（开关 / 动作 / 参数）存 Int，字符串型配置（自定义 shell 命令）
+     * 存 String。
+     */
+    private val values = ConcurrentHashMap<String, Any>()
     private val started = AtomicBoolean(false)
     private val remoteListenerRegistered = AtomicBoolean(false)
 
@@ -82,9 +88,9 @@ internal object ObSettingsClient {
             ObLog.v("remote prefs empty")
             return false
         }
-        val map = HashMap<String, Int>(all.size)
+        val map = HashMap<String, Any>(all.size)
         for ((key, value) in all) {
-            map[key] = ObConfig.toInt(value)
+            map[key] = if (value is String) value else ObConfig.toInt(value)
         }
         applyValues(map, "remote")
         return true
@@ -99,10 +105,12 @@ internal object ObSettingsClient {
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
                         val payload: Bundle? = intent?.getBundleExtra(ObConfig.EXTRA_KEYS)
-                        if (payload == null) return
-                        val map = HashMap<String, Int>(payload.size())
-                        for (key in payload.keySet()) {
-                            map[key] = payload.getInt(key)
+                        val text: Bundle? = intent?.getBundleExtra(ObConfig.EXTRA_TEXT)
+                        if (payload == null && text == null) return
+                        val map = HashMap<String, Any>()
+                        payload?.keySet()?.forEach { key -> map[key] = payload.getInt(key) }
+                        text?.keySet()?.forEach { key ->
+                            text.getString(key)?.let { map[key] = it }
                         }
                         applyValues(map, "broadcast")
                     }
@@ -159,11 +167,16 @@ internal object ObSettingsClient {
     private fun refresh(ctx: Context) {
         try {
             ctx.contentResolver.query(allUri, null, null, null, null)?.use { cursor ->
-                val map = HashMap<String, Int>(cursor.count)
+                val map = HashMap<String, Any>(cursor.count)
                 while (cursor.moveToNext()) {
                     val key = cursor.getString(0) ?: continue
-                    val value = if (cursor.isNull(1)) 0 else cursor.getInt(1)
-                    map[key] = value
+                    val number = if (cursor.isNull(1)) 0 else cursor.getInt(1)
+                    val text = if (cursor.columnCount > 2 && !cursor.isNull(2)) {
+                        cursor.getString(2)
+                    } else {
+                        null
+                    }
+                    map[key] = if (!text.isNullOrEmpty()) text else number
                 }
                 applyValues(map, "provider")
             }
@@ -175,7 +188,7 @@ internal object ObSettingsClient {
 
     // ------------------------------------------------------------ 公共
 
-    private fun applyValues(map: Map<String, Int>, source: String) {
+    private fun applyValues(map: Map<String, Any>, source: String) {
         if (map.isEmpty()) return
         val changed = values.size != map.size || map.any { (key, value) -> values[key] != value }
         values.clear()
@@ -184,15 +197,16 @@ internal object ObSettingsClient {
         ObLog.verbose = bool(ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
         if (changed) {
             ObLog.i("settings refreshed from $source: " + map.size + " keys")
+            // 只有内容真的变了才通知监听者，避免 5 秒轮询把回调刷爆。
+            for (listener in changeListeners) {
+                try {
+                    listener()
+                } catch (t: Throwable) {
+                    ObLog.w("settings change listener failed", t)
+                }
+            }
         } else {
             ObLog.v("settings reloaded from $source: " + map.size + " keys")
-        }
-        for (listener in changeListeners) {
-            try {
-                listener()
-            } catch (t: Throwable) {
-                ObLog.w("settings change listener failed", t)
-            }
         }
     }
 
@@ -203,11 +217,30 @@ internal object ObSettingsClient {
 
     fun isLoaded(): Boolean = loaded
 
-    fun int(key: String, default: Int): Int = values[key] ?: default
+    fun int(key: String, default: Int): Int {
+        val v = values[key] ?: return default
+        return when (v) {
+            is Number -> v.toInt()
+            is Boolean -> if (v) 1 else 0
+            is String -> v.toIntOrNull() ?: default
+            else -> default
+        }
+    }
 
     fun bool(key: String, default: Boolean): Boolean {
         val v = values[key] ?: return default
-        return v != 0
+        return when (v) {
+            is Boolean -> v
+            is Number -> v.toInt() != 0
+            is String -> v.toIntOrNull()?.let { it != 0 } ?: default
+            else -> default
+        }
+    }
+
+    /** 读取字符串型配置（自定义 shell 命令）。 */
+    fun string(key: String, default: String = ""): String {
+        val v = values[key] ?: return default
+        return v as? String ?: default
     }
 
     /** 供日志使用。 */
