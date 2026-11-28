@@ -26,6 +26,7 @@ import io.github.haperwu.oback.ui.LaunchAppField
 import io.github.haperwu.oback.ui.ObSettingsState
 import io.github.haperwu.oback.ui.PickerStyle
 import io.github.haperwu.oback.ui.identityLabels
+import io.github.haperwu.oback.ui.rememberBackupActions
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -47,6 +48,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun MiuixSettingsScreen(state: ObSettingsState) {
+    val backup = rememberBackupActions(state)
     val actionLabels = stringArrayResource(R.array.action_labels).toList()
 
     Scaffold(
@@ -218,6 +220,43 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 steps = 11
             )
 
+            // ---------------------------------------------------- 触摸区大小
+            SmallTitle(stringResource(R.string.section_touch_region))
+            SliderPreference(
+                value = state.touchRegionWidthPx.toFloat(),
+                onValueChange = { state.updateTouchRegionWidthPx(it.roundToInt()) },
+                onValueChangeFinished = { state.updateTouchRegionWidthPx(state.touchRegionWidthPx) },
+                title = stringResource(R.string.label_touch_region_width),
+                summary = stringResource(R.string.hint_touch_region_width),
+                valueText = if (state.touchRegionWidthPx == 0) {
+                    stringResource(R.string.value_auto)
+                } else {
+                    stringResource(R.string.value_px, state.touchRegionWidthPx)
+                },
+                valueRange = 0f..1200f,
+                steps = 59
+            )
+            SliderPreference(
+                value = state.touchRegionHeightPx.toFloat(),
+                onValueChange = { state.updateTouchRegionHeightPx(it.roundToInt()) },
+                onValueChangeFinished = { state.updateTouchRegionHeightPx(state.touchRegionHeightPx) },
+                title = stringResource(R.string.label_touch_region_height),
+                summary = stringResource(R.string.hint_touch_region_height),
+                valueText = if (state.touchRegionHeightPx == 0) {
+                    stringResource(R.string.value_auto)
+                } else {
+                    stringResource(R.string.value_px, state.touchRegionHeightPx)
+                },
+                valueRange = 0f..600f,
+                steps = 29
+            )
+            SwitchPreference(
+                checked = state.touchRegionOverlay,
+                onCheckedChange = state::updateTouchRegionOverlay,
+                title = stringResource(R.string.label_touch_region_overlay),
+                summary = stringResource(R.string.hint_touch_region_overlay)
+            )
+
             // ---------------------------------------------------- 其他
             SmallTitle(stringResource(R.string.section_other))
             SwitchPreference(
@@ -276,6 +315,15 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_hide_icon)
             )
 
+            // ---------------------------------------------------- 备份与还原
+            SmallTitle(stringResource(R.string.section_backup))
+            BackupCard(
+                exportText = stringResource(R.string.action_export),
+                importText = stringResource(R.string.action_import),
+                onExport = backup.export,
+                onImport = backup.import
+            )
+
             // ---------------------------------------------------- 关于
             SmallTitle(stringResource(R.string.section_about))
             Card(
@@ -305,6 +353,22 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
 }
 
 /** 「自定义 Shell」动作的命令输入框。 */
+/** 备份 / 还原按钮卡片。 */
+@Composable
+private fun BackupCard(
+    exportText: String,
+    importText: String,
+    onExport: () -> Unit,
+    onImport: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            TextButton(text = exportText, onClick = onExport)
+            TextButton(text = importText, onClick = onImport)
+        }
+    }
+}
+
 @Composable
 private fun CommandField(value: String, onValueChange: (String) -> Unit) {
     // androidx 1.13 的 rememberTextFieldState(initialText, initialSelection) 没有 onValueChange，

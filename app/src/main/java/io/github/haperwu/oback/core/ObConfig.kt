@@ -93,6 +93,74 @@ object ObConfig {
     /** 详细日志。 */
     const val KEY_LOG = "mback_log"
 
+    /**
+     * 全部配置键（备份 / 还原用）。
+     *
+     * 导出 JSON 时按这个清单取值；导入时也只接受清单里的键，
+     * 避免把未知键写进 SharedPreferences。
+     */
+    /**
+     * 全部配置项的默认值。
+     *
+     * 同时用作「备份 / 还原」的清单：导出时按这里的键取值，
+     * 导入时按这里的值类型（Boolean / Int / String）写回 SharedPreferences。
+     */
+    val DEFAULTS: Map<String, Any> = mapOf(
+        KEY_ENABLED to DEFAULT_ENABLED,
+        KEY_ACTION_TAP to DEFAULT_ACTION_TAP,
+        KEY_ACTION_DOUBLE_TAP to DEFAULT_ACTION_DOUBLE_TAP,
+        KEY_ACTION_PRESS to DEFAULT_ACTION_PRESS,
+        KEY_ACTION_LONG_PRESS to DEFAULT_ACTION_LONG_PRESS,
+        KEY_DOUBLE_TAP_INTERVAL to DEFAULT_DOUBLE_TAP_INTERVAL,
+        KEY_PRESS_THRESHOLD to DEFAULT_PRESS_THRESHOLD,
+        KEY_BAND_PADDING to DEFAULT_BAND_PADDING,
+        KEY_VIBRATE to DEFAULT_VIBRATE,
+        KEY_ANTI_MISFIRE to DEFAULT_ANTI_MISFIRE,
+        KEY_PREVENT_TOUCH_THROUGH to DEFAULT_PREVENT_TOUCH_THROUGH,
+        KEY_RIPPLE to DEFAULT_RIPPLE,
+        KEY_LOG to DEFAULT_LOG,
+        KEY_TOUCH_REGION_WIDTH_PX to DEFAULT_TOUCH_REGION_WIDTH_PX,
+        KEY_TOUCH_REGION_HEIGHT_PX to DEFAULT_TOUCH_REGION_HEIGHT_PX,
+        KEY_TOUCH_REGION_OVERLAY to DEFAULT_TOUCH_REGION_OVERLAY,
+        KEY_KEEP_ALIVE to DEFAULT_KEEP_ALIVE,
+        KEY_HIDE_ICON to DEFAULT_HIDE_ICON,
+        KEY_CMD_TAP to "",
+        KEY_CMD_DOUBLE_TAP to "",
+        KEY_CMD_PRESS to "",
+        KEY_CMD_LONG_PRESS to "",
+        KEY_CMD_IDENTITY_TAP to DEFAULT_CMD_IDENTITY,
+        KEY_CMD_IDENTITY_DOUBLE_TAP to DEFAULT_CMD_IDENTITY,
+        KEY_CMD_IDENTITY_PRESS to DEFAULT_CMD_IDENTITY,
+        KEY_CMD_IDENTITY_LONG_PRESS to DEFAULT_CMD_IDENTITY,
+        KEY_LAUNCH_TAP to "",
+        KEY_LAUNCH_DOUBLE_TAP to "",
+        KEY_LAUNCH_PRESS to "",
+        KEY_LAUNCH_LONG_PRESS to ""
+    )
+
+    /** 全部配置键（备份 / 还原用）。 */
+    val ALL_KEYS: List<String> = DEFAULTS.keys.toList()
+
+    // ---------------- 触摸区大小 ----------------
+
+    /**
+     * 「避免触摸穿透」的触摸区宽度（px）。
+     *
+     * 0 = 自动：跟随手势条手柄的宽度 + 两侧容差。
+     * 非 0 时，触摸区是以手柄为中心、宽度为该值的矩形。
+     */
+    const val KEY_TOUCH_REGION_WIDTH_PX = "mback_touch_region_width_px"
+
+    /**
+     * 「避免触摸穿透」的触摸区高度（px）。
+     *
+     * 0 = 自动：跟随导航栏窗口高度。
+     */
+    const val KEY_TOUCH_REGION_HEIGHT_PX = "mback_touch_region_height_px"
+
+    /** 是否常驻显示触摸区指示框（调整大小时也会临时显示）。 */
+    const val KEY_TOUCH_REGION_OVERLAY = "mback_touch_region_overlay"
+
     // ---------------- 保活服务 ----------------
 
     /**
@@ -229,6 +297,9 @@ object ObConfig {
     const val DEFAULT_RIPPLE = true
     const val DEFAULT_LOG = false
     const val DEFAULT_KEEP_ALIVE = true
+    const val DEFAULT_TOUCH_REGION_WIDTH_PX = 0
+    const val DEFAULT_TOUCH_REGION_HEIGHT_PX = 0
+    const val DEFAULT_TOUCH_REGION_OVERLAY = false
     const val DEFAULT_HIDE_ICON = false
 
     /**

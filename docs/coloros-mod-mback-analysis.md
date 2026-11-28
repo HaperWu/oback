@@ -596,3 +596,44 @@ I OBack : am start executed via ActivityManager: com.heytap.speechassist/com.hey
 
 → 语音助手浮窗正常拉起，且**不需要 root**、**不依赖模块 App 在后台** ✓
 
+## 12. 触摸区大小可调 + 备份还原（v1.7.0，OBack 独有）
+
+### 12.1 为什么需要「触摸区」
+
+`mback_prevent_touch_through` 的原理是：把 ColorOS 的导航栏窗口变成一个真正的触摸目标
+（清掉 `FLAG_NOT_TOUCHABLE` / `FLAG_SLIPPERY`，并给窗口设置 `touchableRegion`）。
+coloros-mod 的做法是**固定**的三件事：摘 FLAG_SLIPPERY、插 `GestureBlockSurface` 拦截 View、
+裁剪 `touchableRegion`。但在 ColorOS 16 上：
+
+- 手柄 `OplusNavigationHandle` 没有 `onTouchEvent` / `onAttachedToWindow`，手势条事件只走
+  `SideGestureDetector` 的输入监听通道，导航栏窗口收不到这批触摸；
+- 导航栏窗口在手势模式下带 `FLAG_NOT_TOUCHABLE`、可触摸区域为空。
+
+因此 coloros-mod 的窗口层方案在 ColorOS 16 上不生效。OBack 换成「让导航栏窗口接收触摸 +
+指定一块矩形区域」的做法（`hook/NavWindowTouchTargetHooks.kt`），并把那块矩形做成**可配置 +
+可视化**：
+
+| 配置 | 含义 | 默认 |
+| --- | --- | --- |
+| `mback_touch_region_width_px` | 触摸区宽度（px），`0` = 手柄宽 + 2×容差 | `0` |
+| `mback_touch_region_height_px` | 触摸区高度（px），`0` = 导航栏窗口高 | `0` |
+| `mback_touch_region_overlay` | 是否常驻显示指示框 | `false` |
+
+- 指示框由 `hook/MBackTouchRegionOverlay.kt` 绘制：半透明红填充 + 红描边 + 白色尺寸文字，
+  画在导航栏窗口里（`onTouchEvent` 返回 false，不消费任何触摸）。
+- 触摸区以导航栏窗口自身几何居中：`centerX = w/2`、`centerY = h×3/4`
+  （手柄的 `getLocationOnScreen` 在 ColorOS 16 上不可靠，实测出现过 `588,0,348,57`）。
+- 真机日志：`touch region overlay refreshed: 500 x 80 px @(290,52) rootScreen=(0,2244) rootSize=1080x132`。
+
+### 12.2 备份与还原
+
+- 导出走 SAF（`ACTION_CREATE_DOCUMENT`），不申请存储权限、不乱丢文件；
+  JSON 结构 = `{app, formatVersion, moduleVersion, moduleVersionCode, createdAt, settings{…}}`，
+  `settings` 里是全部 30 个配置项（`ObConfig.ALL_KEYS`）。
+- 导入只接受已知键，并按 `ObConfig.DEFAULTS` 里的类型（Boolean / Int / String）写回；
+  导入后 `reloadFromPrefs()` 刷新界面并重新广播给 SystemUI。
+- 真机日志：`backup exported to content://com.android.providers.media.documents/document/document%3A54`、
+  `backup imported from …: 30 items`。
+- 坑：ColorOS 的文件选择器把文件名长度限制在 **20 个字符**（`.json` 不计入），
+  超长会红字「已超出输入上限」，模块默认名因此用 `OBack-日期-时间` 的短格式。
+

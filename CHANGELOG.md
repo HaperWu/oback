@@ -2,6 +2,31 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.7.0] - 2026-11-29
+
+### 新增
+- **触摸区大小可调（px）**：`mback_touch_region_width_px` / `mback_touch_region_height_px`
+  （`0` = 自动），可精确指定「避免触摸穿透」时导航栏窗口接收触摸的矩形范围。
+- **触摸区可视化**：调整宽度/高度时屏幕上立刻画出红色指示框 + 尺寸文字
+  （如 `500 x 80 px @(290,52)`）；新增开关 `mback_touch_region_overlay` 可让指示框常驻显示。
+- **配置备份与还原（JSON）**：设置页新增「备份与还原」分区，导出走系统文件选择器（SAF），
+  生成含全部 30 个配置项的 JSON；导入时只认已知键并按类型写回，随后自动下发到 SystemUI。
+
+### 修复
+- 触摸区指示框改为在导航栏窗口里按「手势条水平居中、贴近底部」计算（手柄 `getLocationOnScreen`
+  在 ColorOS 16 上不可靠，曾算出偏左的位置）。
+- 指示框的增删改切回主线程执行，修复 `ViewRootImpl$CalledFromWrongThreadException`。
+- 指示框的「常驻」由配置决定，不再因为「临时显示 4 秒」而自动消失。
+- 备份文件名缩短为 `OBack-日期-时间`（ColorOS 文件选择器限 20 字符，过长会报「已超出输入上限」）。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / SDK 36 / LSPosed 2.2.1）
+- `touch region overlay refreshed: 500 x 80 px @(290,52) rootScreen=(0,2244) rootSize=1080x132`，
+  截图中红框正好框住手势条；自定义触摸区下轻触 → BACK、长按 → HOME 均正常，WINDOW 通道
+  也能收到事件（说明导航栏窗口确实成了触摸目标）。
+- 备份往返：`backup exported to content://com.android.providers.media.documents/document/document%3A54`
+  → 设备上生成 `OBack-261129-0108.json`（1161 字节，30 个配置项）→ 改配置后再导入 →
+  `backup imported from ...: 30 items`，配置与指示框一起恢复。
+
 ## [1.6.2] - 2026-11-28
 
 ### 新增

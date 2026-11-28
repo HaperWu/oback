@@ -1,9 +1,9 @@
 id=io.github.haperwu.oback
 name=OBack
-version=1.6.2
-versionCode=9
+version=1.7.0
+versionCode=10
 author=haperwu
-description=OBack：ColorOS 手势条 mBack 模块，支持自定义 Shell 命令（三种执行身份 + 保活服务 + am start 原生通道）与启动应用
+description=ColorOS 手势条增强模块（mBack 复刻）：轻触/双击/按压/长按可配置动作、触摸反馈、避免触摸穿透（触摸区可调 + 指示框）、自定义 Shell（三种执行身份）、启动应用、备份还原、MD3/Miuix 双主题
 minApiVersion=102
 targetApiVersion=102
 staticScope=false

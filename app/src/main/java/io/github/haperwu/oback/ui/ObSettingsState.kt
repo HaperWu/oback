@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.haperwu.oback.core.ObBackup
 import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObKeepAliveService
 import io.github.haperwu.oback.core.ObLauncherIcon
@@ -297,6 +298,52 @@ class ObSettingsState(context: Context) {
      * 后台拉起模块 App —— 模块 App 不在前台时 Provider 起不来，命令就不执行。
      * 打开本开关后模块会启动前台服务让 App 进程常驻。
      */
+    // ------------------------------------------------- 触摸区大小（避免穿透）
+
+    /** 「避免触摸穿透」的触摸区宽度（px）。0 = 自动（手柄宽度 + 两侧容差）。 */
+    var touchRegionWidthPx by mutableIntStateOf(
+        ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX
+        )
+    )
+        private set
+
+    /** 「避免触摸穿透」的触摸区高度（px）。0 = 自动（导航栏窗口高度）。 */
+    var touchRegionHeightPx by mutableIntStateOf(
+        ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
+        )
+    )
+        private set
+
+    /** 是否常驻显示触摸区指示框。 */
+    var touchRegionOverlay by mutableStateOf(
+        ObConfig.readBool(
+            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
+        )
+    )
+        private set
+
+    fun updateTouchRegionWidthPx(value: Int) {
+        val clamped = value.coerceAtLeast(0)
+        if (touchRegionWidthPx == clamped) return
+        touchRegionWidthPx = clamped
+        save { putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, clamped) }
+    }
+
+    fun updateTouchRegionHeightPx(value: Int) {
+        val clamped = value.coerceAtLeast(0)
+        if (touchRegionHeightPx == clamped) return
+        touchRegionHeightPx = clamped
+        save { putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, clamped) }
+    }
+
+    fun updateTouchRegionOverlay(value: Boolean) {
+        if (touchRegionOverlay == value) return
+        touchRegionOverlay = value
+        save { putBoolean(ObConfig.KEY_TOUCH_REGION_OVERLAY, value) }
+    }
+
     var keepAliveEnabled by mutableStateOf(
         ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
     )
@@ -367,6 +414,68 @@ class ObSettingsState(context: Context) {
     }
 
     /** 恢复全部默认值（包括主题风格）。 */
+    // --------------------------------------------------------------- 备份 / 还原
+
+    /** 把当前配置导出成 JSON 文件（写到 SAF 返回的 uri）。true = 成功。 */
+    fun exportBackup(uri: android.net.Uri): Boolean = ObBackup.exportTo(appContext, uri, prefs)
+
+    /** 从 JSON 文件还原配置，返回实际写入的项数（0 = 失败）。 */
+    fun importBackup(uri: android.net.Uri): Int {
+        val count = ObBackup.importFrom(appContext, uri, prefs)
+        if (count > 0) {
+            reloadFromPrefs()
+            publish()
+        }
+        return count
+    }
+
+    /** 从磁盘重新读取全部配置（还原后刷新界面）。 */
+    fun reloadFromPrefs() {
+        themeStyle = ObTheme.readStyle(prefs)
+        enabled = ObConfig.readBool(prefs, ObConfig.KEY_ENABLED, ObConfig.DEFAULT_ENABLED)
+        vibrate = ObConfig.readBool(prefs, ObConfig.KEY_VIBRATE, ObConfig.DEFAULT_VIBRATE)
+        antiMisfire =
+            ObConfig.readBool(prefs, ObConfig.KEY_ANTI_MISFIRE, ObConfig.DEFAULT_ANTI_MISFIRE)
+        preventTouchThrough = ObConfig.readBool(
+            prefs, ObConfig.KEY_PREVENT_TOUCH_THROUGH, ObConfig.DEFAULT_PREVENT_TOUCH_THROUGH
+        )
+        logEnabled = ObConfig.readBool(prefs, ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
+        rippleEnabled = ObConfig.readBool(prefs, ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
+        hideIconEnabled =
+            ObConfig.readBool(prefs, ObConfig.KEY_HIDE_ICON, ObConfig.DEFAULT_HIDE_ICON)
+        touchRegionWidthPx = ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX
+        )
+        touchRegionHeightPx = ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
+        )
+        touchRegionOverlay = ObConfig.readBool(
+            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
+        )
+        cmdTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_TAP)
+        cmdDoubleTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP)
+        cmdPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS)
+        cmdLongPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS)
+        cmdIdentityTap =
+            ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+        cmdIdentityDoubleTap = ObConfig.readInt(
+            prefs, ObConfig.KEY_CMD_IDENTITY_DOUBLE_TAP, ObConfig.DEFAULT_CMD_IDENTITY
+        )
+        cmdIdentityPress =
+            ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
+        cmdIdentityLongPress = ObConfig.readInt(
+            prefs, ObConfig.KEY_CMD_IDENTITY_LONG_PRESS, ObConfig.DEFAULT_CMD_IDENTITY
+        )
+        launchTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_TAP)
+        launchDoubleTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_DOUBLE_TAP)
+        launchPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_PRESS)
+        launchLongPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_LONG_PRESS)
+        keepAliveEnabled =
+            ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
+        ObLauncherIcon.apply(appContext, hideIconEnabled)
+        syncKeepAlive()
+    }
+
     fun resetDefaults() {
         prefs.edit()
             .putBoolean(ObConfig.KEY_ENABLED, ObConfig.DEFAULT_ENABLED)
@@ -400,6 +509,11 @@ class ObSettingsState(context: Context) {
             .putString(ObConfig.KEY_LAUNCH_PRESS, "")
             .putString(ObConfig.KEY_LAUNCH_LONG_PRESS, "")
             .putBoolean(ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
+            .putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX)
+            .putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX)
+            .putBoolean(
+                ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
+            )
             .apply()
 
         // 重新读回，保证界面与磁盘一致
@@ -453,6 +567,15 @@ class ObSettingsState(context: Context) {
         launchLongPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_LONG_PRESS)
         keepAliveEnabled =
             ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
+        touchRegionWidthPx = ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX
+        )
+        touchRegionHeightPx = ObConfig.readInt(
+            prefs, ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
+        )
+        touchRegionOverlay = ObConfig.readBool(
+            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
+        )
 
         publish()
         syncKeepAlive()

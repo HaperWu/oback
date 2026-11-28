@@ -42,6 +42,7 @@ import io.github.haperwu.oback.R
 import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObTheme
 import io.github.haperwu.oback.ui.LaunchAppField
+import io.github.haperwu.oback.ui.rememberBackupActions
 import io.github.haperwu.oback.ui.ObSettingsState
 import io.github.haperwu.oback.ui.PickerStyle
 import io.github.haperwu.oback.ui.identityLabels
@@ -56,6 +57,7 @@ import kotlin.math.roundToInt
 @Composable
 fun Md3SettingsScreen(state: ObSettingsState) {
     val actionLabels = stringArrayResource(R.array.action_labels).toList()
+    val backup = rememberBackupActions(state)
 
     Scaffold(
         topBar = {
@@ -212,6 +214,43 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 onCommit = { state.commitBandPadding(state.bandPadding) }
             )
 
+            // ---------------------------------------------------- 触摸区大小
+            SectionTitle(stringResource(R.string.section_touch_region))
+            SliderRow(
+                title = stringResource(R.string.label_touch_region_width),
+                summary = stringResource(R.string.hint_touch_region_width),
+                value = state.touchRegionWidthPx,
+                valueRange = 0f..1200f,
+                steps = 59,
+                valueText = if (state.touchRegionWidthPx == 0) {
+                    stringResource(R.string.value_auto)
+                } else {
+                    stringResource(R.string.value_px, state.touchRegionWidthPx)
+                },
+                onPreview = { state.updateTouchRegionWidthPx(it) },
+                onCommit = { state.updateTouchRegionWidthPx(state.touchRegionWidthPx) }
+            )
+            SliderRow(
+                title = stringResource(R.string.label_touch_region_height),
+                summary = stringResource(R.string.hint_touch_region_height),
+                value = state.touchRegionHeightPx,
+                valueRange = 0f..600f,
+                steps = 29,
+                valueText = if (state.touchRegionHeightPx == 0) {
+                    stringResource(R.string.value_auto)
+                } else {
+                    stringResource(R.string.value_px, state.touchRegionHeightPx)
+                },
+                onPreview = { state.updateTouchRegionHeightPx(it) },
+                onCommit = { state.updateTouchRegionHeightPx(state.touchRegionHeightPx) }
+            )
+            SwitchRow(
+                title = stringResource(R.string.label_touch_region_overlay),
+                summary = stringResource(R.string.hint_touch_region_overlay),
+                checked = state.touchRegionOverlay,
+                onCheckedChange = { state.updateTouchRegionOverlay(it) }
+            )
+
             // ---------------------------------------------------- 其他
             SectionTitle(stringResource(R.string.section_other))
             SwitchRow(
@@ -266,6 +305,21 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_hide_icon),
                 checked = state.hideIconEnabled,
                 onCheckedChange = state::updateHideIconEnabled
+            )
+
+            // ---------------------------------------------------- 备份与还原
+            SectionTitle(stringResource(R.string.section_backup))
+            ActionRow(
+                title = stringResource(R.string.label_backup_export),
+                summary = stringResource(R.string.hint_backup_export),
+                buttonText = stringResource(R.string.action_export),
+                onClick = backup.export
+            )
+            ActionRow(
+                title = stringResource(R.string.label_backup_import),
+                summary = stringResource(R.string.hint_backup_import),
+                buttonText = stringResource(R.string.action_import),
+                onClick = backup.import
             )
 
             // ---------------------------------------------------- 关于
@@ -385,6 +439,23 @@ private fun IdentityRow(selected: Int, onSelected: (Int) -> Unit) {
         items = identityLabels(),
         selectedIndex = selected,
         onSelected = onSelected
+    )
+}
+
+/** 带一个按钮的操作行（备份 / 还原）。 */
+@Composable
+private fun ActionRow(
+    title: String,
+    summary: String,
+    buttonText: String,
+    onClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(summary) },
+        trailingContent = {
+            TextButton(onClick = onClick) { Text(buttonText) }
+        }
     )
 }
 

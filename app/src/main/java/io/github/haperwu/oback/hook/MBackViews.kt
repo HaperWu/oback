@@ -112,4 +112,50 @@ internal object MBackViews {
         }
         return kotlin.math.round(dp * density).toInt()
     }
+
+    /** 手柄在屏幕上的位置与尺寸（x, y, w, h）；取不到时返回 null。 */
+    fun handleScreenRect(): IntArray? {
+        val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return null
+        return try {
+            val pos = IntArray(2)
+            handle.getLocationOnScreen(pos)
+            intArrayOf(pos[0], pos[1], handle.width, handle.height)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /** 手柄宽度（px）；取不到时返回 0。 */
+    fun handleWidthPx(): Int {
+        val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return 0
+        return try {
+            handle.width
+        } catch (t: Throwable) {
+            0
+        }
+    }
+
+    /**
+     * 手柄中心点相对 [root] 的坐标（px）。
+     *
+     * 手柄（`OplusNavigationHandle`）并不在导航栏窗口里 —— 它是另一个窗口里的自绘 View，
+     * 所以这里用「屏幕坐标相减」把它的位置换算到 [root]（导航栏窗口）的坐标系里。
+     *
+     * @return intArrayOf(centerX, centerY)，取不到时返回 null
+     */
+    fun handleCenterRelativeTo(root: View): IntArray? {
+        val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return null
+        return try {
+            val handlePos = IntArray(2)
+            val rootPos = IntArray(2)
+            handle.getLocationOnScreen(handlePos)
+            root.getLocationOnScreen(rootPos)
+            intArrayOf(
+                handlePos[0] + handle.width / 2 - rootPos[0],
+                handlePos[1] + handle.height / 2 - rootPos[1]
+            )
+        } catch (t: Throwable) {
+            null
+        }
+    }
 }

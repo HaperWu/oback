@@ -98,4 +98,28 @@
     <string name="app_picker_search">Search app name or package</string>
     <string name="app_picker_empty">No launchable app found</string>
     <string name="action_cancel">Cancel</string>
+
+    <!-- Touch region -->
+    <string name="section_touch_region">Touch region</string>
+    <string name="label_touch_region_width">Touch region width</string>
+    <string name="hint_touch_region_width">Width (px) of the area where the navigation bar window accepts touches when "prevent touch-through" is on. 0 = auto (follows the gesture bar). A frame is drawn on screen while you adjust it.</string>
+    <string name="label_touch_region_height">Touch region height</string>
+    <string name="hint_touch_region_height">Height (px) of the touch region. 0 = auto (the whole navigation bar height).</string>
+    <string name="label_touch_region_overlay">Always show the frame</string>
+    <string name="hint_touch_region_overlay">Keep the touch-region frame visible in the system so you can check the range; when off it only shows for a few seconds after you adjust it.</string>
+    <string name="value_auto">Auto</string>
+    <string name="value_px">%1$d px</string>
+
+    <!-- Backup -->
+    <string name="section_backup">Backup &amp; restore</string>
+    <string name="label_backup_export">Export config (JSON)</string>
+    <string name="hint_backup_export">Save all current settings into a JSON file at a location you choose.</string>
+    <string name="label_backup_import">Import config (JSON)</string>
+    <string name="hint_backup_import">Restore settings from a JSON file exported earlier.</string>
+    <string name="backup_export_ok">Config exported</string>
+    <string name="backup_export_failed">Export failed</string>
+    <string name="backup_import_ok">Restored %1$d settings</string>
+    <string name="backup_import_failed">Import failed: is the file valid?</string>
+    <string name="action_export">Export</string>
+    <string name="action_import">Import</string>
 </resources>

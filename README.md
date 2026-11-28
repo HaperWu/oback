@@ -168,6 +168,9 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_launch_press` | 按压 → 启动应用 | 空 | 同上（按压） |
 | `mback_launch_long_press` | 长按 → 启动应用 | 空 | 同上（长按） |
 | `mback_hide_icon_enabled` | 隐藏 OBack 桌面图标 | `false` | 从桌面与应用抽屉里隐藏 OBack 自己的图标（模块照常工作） |
+| `mback_touch_region_width_px` | 触摸区宽度 | `0` 自动 | 「避免触摸穿透」的触摸区宽度（px）。0 = 自动（手势条宽度 + 两侧容差）。见 §5.5 |
+| `mback_touch_region_height_px` | 触摸区高度 | `0` 自动 | 触摸区高度（px）。0 = 自动（整个导航栏高度） |
+| `mback_touch_region_overlay` | 常驻显示指示框 | `false` | 在系统里一直画出触摸区指示框，方便确认范围（见 §5.5） |
 | `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
 > 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
@@ -332,6 +335,53 @@ adb logcat -d -s OBack | grep "custom shell"
   `am` / `cmd activity` 会因为「调用方不是 com.android.shell」被系统拒绝（实测 exit=255）。
   详见 §5.2 的排查表。
 - 真机日志：`custom shell action finished (kind=0 launch=com.oplus.camera) exit=0`。
+
+### 5.5 触摸区大小（避免穿透的范围）并可视化
+
+「避免触摸穿透」靠的是把导航栏窗口变成一个**真正的触摸目标**：ColorOS 16 的导航栏窗口默认带
+`FLAG_NOT_TOUCHABLE` 且可触摸区域为空，点手势条时事件会直接落到下层应用（实测会误触下层的
+SeekBar 等控件）。OBack 会清掉这两个标志，并把窗口的 `touchableRegion` 设成手势条附近的一块矩形，
+这块矩形就是**触摸区**。
+
+| 配置 | 含义 |
+| --- | --- |
+| `mback_touch_region_width_px` | 触摸区宽度（px）。`0` = 自动（手势条宽度 + 两侧 `mback_band_padding_dp` 容差） |
+| `mback_touch_region_height_px` | 触摸区高度（px）。`0` = 自动（整个导航栏高度） |
+| `mback_touch_region_overlay` | 是否**常驻**显示指示框 |
+
+- **可视化**：调整宽度/高度时，屏幕上会立刻画出一个红色方框 + 白色文字（例如 `500 x 80 px @(290,52)`），
+  方框就是当前触摸区；在设置页把「常驻显示指示框」打开后，它会一直显示，方便对着调。
+- 触摸区以手势条**水平居中**、贴近导航栏底部为中心计算（`centerX = 窗口宽/2`、`centerY = 窗口高×3/4`）。
+- 真机日志：`touch region overlay refreshed: 500 x 80 px @(290,52) rootScreen=(0,2244) rootSize=1080x132`。
+- 想要完全恢复 ColorOS 原始行为：关掉「避免触摸穿透」即可（此时宽度/高度设置不生效）。
+
+### 5.6 备份与还原（JSON）
+
+设置页「备份与还原」分区有两个按钮：
+
+- **导出配置 (JSON)**：走系统文件选择器（SAF `ACTION_CREATE_DOCUMENT`），自己挑保存位置，
+  生成一个 JSON 文档（不需要任何存储权限，也不会往 `/sdcard` 里乱丢文件）。
+- **导入配置 (JSON)**：选一个之前导出的 JSON 文件，配置会立刻被覆盖并重新下发到 SystemUI。
+
+JSON 格式（`settings` 里是全部 30 个配置项）：
+
+```json
+{
+  "app": "OBack",
+  "formatVersion": 1,
+  "moduleVersion": "1.7.0",
+  "moduleVersionCode": 10,
+  "createdAt": "2026-11-29T01:08:37",
+  "settings": { "mback_enabled": true, "mback_action_tap": 1, "...": "..." }
+}
+```
+
+- 导入时只认**已知键**，并按默认值的类型（Boolean / Int / String）写回，未知键直接忽略；
+  导入后会刷新界面并重新广播给 SystemUI。
+- 真机日志：`backup exported to content://com.android.providers.media.documents/document/document%3A54`、
+  `backup imported from ...: 30 items`。
+- 小提示：ColorOS 的文件选择器把**文件名长度限制在 20 个字符以内**（`.json` 后缀不计入），
+  所以模块给出的默认名是 `OBack-日期-时间` 这种短格式；自己改名时也别超过 20 个字符。
 
 ## 6. 已知限制
 
@@ -581,13 +631,16 @@ oback/
         │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置、主题常量
         │   │   ├── ObTheme.kt          # 主题样式常量（MD3 / Miuix）与配置 key
         │   │   ├── ObLauncherIcon.kt   # 隐藏 / 显示 OBack 自己的桌面图标（禁用 LAUNCHER 别名）
+        │   │   ├── ObBackup.kt         # 配置备份 / 还原（JSON 导出与导入）
         │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透、触摸反馈、自定义命令
         │   │   ├── MBackRipple.kt      # 手势条触摸反馈（复刻 coloros-mod 的 MBackSurface）
         │   │   ├── ShellRunner.kt      # 自定义 Shell 动作执行器（sh -c，10 秒超时）
+        │   │   ├── MBackTouchRegionOverlay.kt # 触摸区指示框（红框 + 尺寸文字）
         │   └── ui/                     # 配置界面（Compose 双主题）
         │       ├── ConfigActivity.kt   # ComponentActivity + setContent { ObThemeRoot(state) }
         │       ├── ThemeEngine.kt      # 主题根：MaterialTheme ↔ MiuixTheme 分发
         │       ├── ObSettingsState.kt  # 配置状态模型（Compose State ↔ SharedPreferences）
+        │       ├── BackupActions.kt    # SAF 导入导出启动器（导出 / 导入 JSON）
         │       ├── md3/Md3SettingsScreen.kt    # Material 3 版界面
         │       └── miuix/MiuixSettingsScreen.kt # Miuix 版界面
         ├── res/                       # 资源（字符串/主题/图标；界面布局由 Compose 生成）
@@ -610,6 +663,8 @@ oback/
 | 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |
 | 双通道去重 | 靠 claim 机制（downTime 精确匹配） | claim + 80ms downTime 时间窗 | Android 16 两条通道的 downTime 可能相差 1~2ms |
 | 自定义 Shell | 无 | 有（`hook/ShellRunner.kt`，4 个手势各一条命令，10s 超时、输出截断 256 字符） | 增强功能 |
+| 触摸区大小可调 | 无 | 有（`mback_touch_region_width_px/height_px`，并有可视化指示框） | coloros-mod 的防穿透范围是固定的，OBack 允许按 px 调整 |
+| 配置备份 / 还原 | 无 | 有（SAF 导出 / 导入 JSON，30 个配置项全量） | 增强功能 |
 | 自定义 Shell 执行身份 | 无 | 有（系统 UI 进程 / 用户身份 / root 三选一；用户与 root 身份经 Provider 委派到模块 App 进程执行，Provider 用 `Binder.getCallingUid()` 校验调用方） | SystemUI 进程里拿不到 `su`（挂载命名空间 + SELinux），root 必须委派到 App 进程 |
 | 启动应用 | 无 | 有（设置页弹窗选应用 → `monkey -p <包名> -c android.intent.category.LAUNCHER 1`） | 增强功能；`am` 在应用 uid 下会被系统拒绝，故用 monkey 注入 |
 | 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 2`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；Miuix 0.9.5-rc01 要求 `compileSdkMinor ≥ 2`（SDK 平台目录名 `android-37.2`） |

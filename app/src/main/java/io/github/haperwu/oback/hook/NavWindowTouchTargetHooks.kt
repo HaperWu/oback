@@ -98,6 +98,8 @@ internal object NavWindowTouchTargetHooks {
     fun startWatcher() {
         ObSettingsClient.addChangeListener {
             applyToKnownWindows(desiredEnabled())
+            // 触摸区大小变了就刷新指示框，让用户在系统里看得见范围。
+            refreshTouchRegionOverlay(transient = true)
         }
     }
 
@@ -336,18 +338,77 @@ internal object NavWindowTouchTargetHooks {
     }
 
     /**
-     * 手势条区域（导航栏窗口坐标）。
+     * 手势条触摸区（导航栏窗口坐标）。
      *
-     * ColorOS 的手势条手柄并不在导航栏窗口里（它是另一个窗口的自绘 View），
-     * 因此这里直接取导航栏窗口自身的尺寸：手势模式下该窗口就是屏幕底部那条手势条，
-     * 把它变成可触摸目标后，点按手势条就不会再落到下层应用。
+     * 尺寸：
+     * - 宽度 = `mback_touch_region_width_px`（0 = 自动：手柄宽度 + 两侧容差）；
+     * - 高度 = `mback_touch_region_height_px`（0 = 自动：导航栏窗口高度）。
+     *
+     * 位置：以手势条手柄为中心，超出窗口时夹回窗口内。
+     *
+     * 注意 ColorOS 的手势条手柄并不在导航栏窗口里（它是另一个窗口的自绘 View），
+     * 所以手柄中心需要用屏幕坐标相减换算到导航栏窗口坐标系。
      */
     private fun gestureBand(): IntArray? {
         val root = navRoot ?: return null
         val w = root.width
         val h = root.height
         if (w <= 0 || h <= 0) return null
-        return intArrayOf(0, 0, w, h)
+        val cfgWidth = ObSettingsClient.int(
+            ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX
+        )
+        val cfgHeight = ObSettingsClient.int(
+            ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
+        )
+        val padding = MBackViews.bandPaddingPx()
+        val handleWidth = MBackViews.handleWidthPx()
+        val autoWidth = if (handleWidth > 0) handleWidth + padding * 2 else w / 3
+        val regionWidth = (if (cfgWidth > 0) cfgWidth else autoWidth).coerceIn(1, w)
+        val regionHeight = (if (cfgHeight > 0) cfgHeight else h).coerceIn(1, h)
+        // 手柄在另一个窗口里，getLocationOnScreen 的结果不可靠；
+        // 手势条本身是水平居中的、贴在导航栏底部，所以直接按导航栏窗口的几何来算。
+        val centerX = w / 2
+        val centerY = (h * 3) / 4
+        val left = (centerX - regionWidth / 2).coerceIn(0, (w - regionWidth).coerceAtLeast(0))
+        val top = (centerY - regionHeight / 2).coerceIn(0, (h - regionHeight).coerceAtLeast(0))
+        return intArrayOf(left, top, left + regionWidth, top + regionHeight)
+    }
+
+    /**
+     * 刷新触摸区指示框（设置页调整大小时用来可视化）。
+     *
+     * @param transient true = 临时显示几秒；false = 按配置决定是否常驻
+     */
+    fun refreshTouchRegionOverlay(transient: Boolean) {
+        try {
+            val root = navRoot ?: return
+            val band = gestureBand() ?: return
+            // 「常驻显示」由配置决定：开着就一直显示；关着则只在调整后的几秒内显示。
+            val sticky = ObSettingsClient.bool(
+                ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
+            )
+            // View 只能在主线程操作，这里切回主线程。
+            root.post {
+                MBackTouchRegionOverlay.show(root, band, describeBand(band), sticky)
+            }
+            val rootPos = IntArray(2)
+            root.getLocationOnScreen(rootPos)
+            val handleRect = MBackViews.handleScreenRect()
+            ObLog.v(
+                "touch region overlay refreshed: " + describeBand(band) +
+                    " rootScreen=(" + rootPos[0] + "," + rootPos[1] + ")" +
+                    " rootSize=" + root.width + "x" + root.height +
+                    " handleScreen=" + (handleRect?.joinToString(",") ?: "null")
+            )
+        } catch (t: Throwable) {
+            ObLog.w("touch region overlay refresh failed: " + t)
+        }
+    }
+
+    private fun describeBand(band: IntArray): String {
+        val width = band[2] - band[0]
+        val height = band[3] - band[1]
+        return "$width x $height px @(${band[0]},${band[1]})"
     }
 
     private fun createRegionBuilder(source: WindowInsets): RegionBuilder? {

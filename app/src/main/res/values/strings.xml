@@ -108,4 +108,28 @@
     <string name="about_scope">作用域：系统 UI（com.android.systemui）+ 系统框架（system）</string>
     <string name="about_note">模块仅在 ColorOS 上生效，其它 ROM 会自动跳过安装 Hook。</string>
     <string name="about_reset">恢复默认设置</string>
+
+    <!-- 触摸区大小 -->
+    <string name="section_touch_region">触摸区大小</string>
+    <string name="label_touch_region_width">触摸区宽度</string>
+    <string name="hint_touch_region_width">「避免触摸穿透」时，导航栏窗口可接收触摸的区域宽度（px）。0 = 自动（跟随手势条宽度）。调整时屏幕上会画出指示框。</string>
+    <string name="label_touch_region_height">触摸区高度</string>
+    <string name="hint_touch_region_height">触摸区高度（px）。0 = 自动（整个导航栏高度）。</string>
+    <string name="label_touch_region_overlay">常驻显示指示框</string>
+    <string name="hint_touch_region_overlay">一直在系统里显示触摸区指示框，方便确认范围；关闭时只在调整大小的几秒内显示。</string>
+    <string name="value_auto">自动</string>
+    <string name="value_px">%1$d px</string>
+
+    <!-- 备份与还原 -->
+    <string name="section_backup">备份与还原</string>
+    <string name="label_backup_export">导出配置 (JSON)</string>
+    <string name="hint_backup_export">把当前所有设置保存成一个 JSON 文件，保存位置由你选择。</string>
+    <string name="label_backup_import">导入配置 (JSON)</string>
+    <string name="hint_backup_import">从之前导出的 JSON 文件恢复设置。</string>
+    <string name="backup_export_ok">配置已导出</string>
+    <string name="backup_export_failed">导出失败</string>
+    <string name="backup_import_ok">已还原 %1$d 项设置</string>
+    <string name="backup_import_failed">导入失败：文件格式不正确？</string>
+    <string name="action_export">导出</string>
+    <string name="action_import">导入</string>
 </resources>
