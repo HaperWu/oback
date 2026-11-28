@@ -419,3 +419,22 @@ context.packageManager.setComponentEnabledSetting(
 | --- | --- | --- |
 | 自定义动作 | 无（只有 返回 / 桌面 / 多任务） | 有：四类手势各可绑定一条自定义 shell 命令 |
 | 隐藏桌面图标 | 无 | 有：隐藏 OBack 自身图标（不涉及 launcher 作用域） |
+
+
+### 11.4 真机验证的可用命令配方与限制
+
+自定义 Shell 在 SystemUI 进程（`system` 用户，`u0_a235`）中执行，实测结论：
+
+| 命令 | 结果 |
+| --- | --- |
+| `monkey -p com.oplus.camera -c android.intent.category.LAUNCHER 1` | ✅ 相机打开（`mFocusedApp=com.oplus.camera/.Camera`） |
+| `monkey -p com.android.settings -c android.intent.category.LAUNCHER 1` | ✅ 设置打开 |
+| `input keyevent KEYCODE_HOME` / `KEYCODE_APP_SWITCH` | ✅ exit=0，桌面 / 最近任务正常 |
+| `am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.oplus.camera` | ❌ exit=255，系统日志 `Permission Denial: package=com.android.shell does not belong to uid=10235` |
+| `cmd activity start-activity ...` | ❌ exit=255（同上） |
+| `su -c 'am start ...'` | ❌ exit=127 `sh: su: inaccessible or not found`（SELinux 禁止应用域执行 su） |
+| 写 `/data/local/tmp`、`/data/system` | ❌ `Permission denied` |
+
+关键结论：`am` / `cmd` 会校验调用方身份必须是 `com.android.shell`（uid 2000），
+模块进程是应用 uid，因此 **Intent 写法对错无关** —— 只能用 `monkey` 这类
+以独立身份注入的启动方式，或 `input keyevent` 这类不需要启动界面的命令。

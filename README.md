@@ -200,20 +200,41 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 3. 手势触发时，命令在 **SystemUI 进程**里以 `sh -c` 执行（10 秒超时，输出截断到
    256 字符并写进 `OBack` 日志）。
 
-示例：
+#### 真机验证过的命令配方（OnePlus PKR110 / ColorOS 16）
 
 ```bash
-# 回桌面并静音媒体
-input keyevent KEYCODE_HOME
-media volume --stream 3 --set 0
+# 启动某个应用 —— 用 monkey，am / cmd 在应用 uid 下会被系统拒绝（见下方排查表）
+monkey -p com.oplus.camera -c android.intent.category.LAUNCHER 1
+monkey -p com.android.settings -c android.intent.category.LAUNCHER 1
 
-# 打开一个设置页
-am start -a android.settings.SETTINGS
+# 回桌面 / 最近任务
+input keyevent KEYCODE_HOME
+input keyevent KEYCODE_APP_SWITCH
+
+# 静音媒体
+media volume --stream 3 --set 0
 ```
 
-> ⚠️ 该命令运行在系统 UI 进程（`system` 用户）里，权限很高，请只填写自己信任的命令。
-> 受 SELinux 限制，`system` 用户无法写 `/data/local/tmp`、`/data/system` 等路径，
-> 日志里会看到 `Permission denied`，这属于系统策略而非模块故障。
+#### 排查表：命令没生效时看日志里的 `out=`
+
+```bash
+adb logcat -c
+# 触发一次手势，然后：
+adb logcat -d -s OBack | grep "custom shell"
+```
+
+| 日志特征 | 原因 | 怎么办 |
+| --- | --- | --- |
+| `exit=255` + `package=com.android.shell does not belong to uid=10235` | `am` 要求调用方是 shell 身份，模块是应用 uid | 改用 `monkey -p <包名> -c android.intent.category.LAUNCHER 1` |
+| `exit=255` + `Background activity launch blocked` | 后台启动 Activity 被系统拦 | 同上，或改用不需要启动界面的命令（`input keyevent` 等） |
+| `exit=127` + `su: inaccessible or not found` | SELinux 不允许应用域执行 `su` | 无法提权；用应用 uid 能做的事代替 |
+| `exit=127` + `am: not found` | `PATH` 里没有 `am` | 写绝对路径 `/system/bin/am`（但仍受上一条身份限制） |
+| `Permission denied`（写文件） | `system` 用户不能写 `/data/local/tmp`、`/data/system` | 换成系统应用可写路径，或仅做只读/按键操作 |
+| `exit=0` 但界面没变化 | 命令本身成功，但 ColorOS 不响应（例如 `KEYCODE_CAMERA` 在桌面被忽略） | 换一种触发方式（例如 `monkey` 启动应用） |
+
+> ⚠️ 该命令运行在系统 UI 进程（`system` 用户，`u0_a235`）里，权限很高，请只填写自己信任的命令。
+> 模块不会自动提权，也**不会**绕过 Android 的后台启动限制 —— 这些限制来自系统策略，
+> 不是模块故障。
 
 ### 5.3 隐藏 OBack 的桌面图标
 
