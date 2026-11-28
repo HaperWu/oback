@@ -79,6 +79,14 @@ object ObConfig {
      */
     const val KEY_PREVENT_TOUCH_THROUGH = "mback_prevent_touch_through"
 
+    /**
+     * 手势条触摸反馈（涟漪光晕）。
+     *
+     * 对应 coloros-mod 的 `GestureHooks.MBackSurface`：在手柄位置画一圈白色光晕，
+     * 让用户知道手势条已被按住。
+     */
+    const val KEY_RIPPLE = "mback_ripple_enabled"
+
     /** 详细日志。 */
     const val KEY_LOG = "mback_log"
 
@@ -102,6 +110,7 @@ object ObConfig {
     const val DEFAULT_VIBRATE = true
     const val DEFAULT_ANTI_MISFIRE = true
     const val DEFAULT_PREVENT_TOUCH_THROUGH = true
+    const val DEFAULT_RIPPLE = true
     const val DEFAULT_LOG = false
 
     /**

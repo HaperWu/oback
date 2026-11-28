@@ -52,6 +52,8 @@
     <string name="label_prevent_touch_through">避免触摸穿透</string>
     <string name="hint_prevent_touch_through">把导航栏窗口变为可触摸目标，点按手势条不会再误触下层界面上的控件</string>
     <string name="label_log">调试日志</string>
+    <string name="label_ripple">手势条触摸反馈</string>
+    <string name="hint_ripple">按住手势条时显示一圈白色光晕（与 coloros-mod 的手势条反馈一致）</string>
     <string name="hint_log">输出 OBack TAG 的详细日志（logcat -s OBack）</string>
 
     <!-- 动作名称 -->

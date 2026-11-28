@@ -45,6 +45,8 @@
     <string name="label_prevent_touch_through">Prevent touch-through</string>
     <string name="hint_prevent_touch_through">Turns the navigation bar window into a real touch target so tapping the gesture bar never hits the app underneath</string>
     <string name="label_log">Debug log</string>
+    <string name="label_ripple">Gesture bar touch feedback</string>
+    <string name="hint_ripple">Shows a white glow around the gesture bar while it is held (same as coloros-mod)</string>
     <string name="hint_log">Emit verbose OBack logs (logcat -s OBack)</string>
 
     <string name="action_none">Do nothing</string>

@@ -332,3 +332,42 @@ OBack 1.2.0 把配置页重写为 **Compose 双主题**，两套设计语言共�
   `content query --uri content://io.github.haperwu.oback.settings/mback_action_tap` → `v=3`；
 - 「恢复默认设置」后 `oback_theme_style=0` / `mback_action_tap=1` / `mback_enabled=1`；
 - 主题切换不影响手势：`action=HOME kind=2`（按压 250ms）、`action=HOME kind=3`（长按 900ms）。
+
+---
+
+## 10. 手势条触摸反馈（`MBackSurface`）的移植
+
+coloros-mod 的手势条按下时会在条上出现一圈白色光晕，实现在
+`GestureHooks.MBackSurface`（:1524-1621），OBack 1.3.0 已完整移植（`hook/MBackRipple.kt`）。
+
+### 10.1 coloros-mod 的做法
+
+| 环节 | coloros-mod | OBack |
+|------|--------------|-------|
+| 覆盖层类型 | `MBackSurface extends View`（自绘光晕） | `RippleSurface extends View`（同构） |
+| 背景 | `RippleDrawable(argb(64,255,255,255), null, GradientDrawable(WHITE, cornerRadius=1000f))` | 完全一致 |
+| 宿主 | `findMBackHost(handle)`：向上的最近 `FrameLayout`，优先类名含 `NavigationBarFrame` | 一致（深度上限 16） |
+| 插入位置 | `host.addView(surface, 0, lp)`（index 0，盖在手柄下） | 一致 |
+| 尺寸 | `width = handle.width + 2*padding`，`height = mHeight + 2*padding` | 一致 |
+| 位置 | `centerX = handle 中心`；`centerY = handle 底 - mHandleBottom - mHeight/2` | 一致（`mHeight` / `mHandleBottom` 用反射读） |
+| 显示 | `setAlpha(1f)` → `VISIBLE` → `setPressed(true)` → `setHotspot(中心)` | 一致（hotspot 先于 pressed） |
+| 隐藏 | `setPressed(false)` → 延迟 `MBACK_RIPPLE_HIDE_DELAY_MS = 280ms` → `INVISIBLE` | 一致 |
+| 保存引用 | `XposedHelpers.setAdditionalInstanceField(handle, "mback_surface", …)` | `View.setTag(R.id.oback_ripple_surface, …)` |
+| 创建时机 | Hook `onAttachedToWindow` / `onLayout` 预创建 | **首次 DOWN 惰性创建** |
+
+### 10.2 为什么改成惰性创建
+
+ColorOS 16 的 `OplusNavigationHandle` 是纯自绘 View，**没有 `onAttachedToWindow`、也没有 `onTouchEvent`**
+（见 §7.1 的 dex 反查），所以 coloros-mod 那两个预创建 Hook 在本机根本装不上
+（`hookMBack` 里 `syncMBackSurface` 的两个回调不会触发）。
+OBack 改为在手势 DOWN 时首次创建覆盖层，之后复用（覆盖层挂在宿主里，不重复添加），
+效果一致且少了两次无效 Hook。
+
+### 10.3 真机验证（ColorOS 16 / Android 16）
+
+- 宿主确认：`ripple shown host=NavigationBarFrame size=408x60 at (336,75)`
+  → 覆盖层确实挂在导航栏窗口的 `NavigationBarFrame` 里（x 336~744 正好是 120dp 手柄 + 两侧 8dp 容差）。
+- 视觉对比：未触摸 = 纯白条；按住 = 手势条外一圈半透明白色胶囊
+  （条中心像素 `(2,4,19)` → `(55,56,68)`，最大通道差 53）。
+- 关闭 `mback_ripple_enabled` 后：像素差 0，日志不再出现 `ripple shown`。
+- 四类手势与上滑取消均不受影响；SystemUI 无崩溃。

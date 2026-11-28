@@ -144,7 +144,8 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_band_padding_dp` | 命中区域容差 | `8` dp | 0~24，步进 2。手势条左右额外允许的容差 |
 | `mback_vibrate` | 震动反馈 | `true` | 动作触发时给出触感反馈 |
 | `mback_anti_misfire` | 防误触 | `true` | 严格命中区域；多点触控 / 通知栏展开 / 左右边缘侧滑时取消手势 |
-| `mback_prevent_touch_through` | 避免触摸穿透 | `true` | 点按手势条时不再穿透到下层界面（详见 §6.9）；关闭后恢复 ColorOS 原始行为 |
+| `mback_prevent_touch_through` | 避免触摸穿透 | `true` | 点按手势条时不再穿透到下层界面（详见 §6 第 9 条）；关闭后恢复 ColorOS 原始行为 |
+| `mback_ripple_enabled` | 手势条触摸反馈 | `true` | 按住手势条时在条上显示一圈白色光晕（与 coloros-mod 一致，详见 §6 第 11 条） |
 | `mback_log` | 调试日志 | `false` | 输出 `OBack` TAG 的详细日志 |
 | `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
@@ -187,8 +188,11 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 3. **Android 16(SDK 36) 与 coloros-mod 的差异**：Android 16 没有
    `com.android.server.wm.QuickBackInputPolicy`，也没有 ColorOS 的输入注入拦截器，
    因此「输入监听通道」「原生注入丢弃」两类 Hook 在 SDK 36 上按需跳过（与 coloros-mod 的 SDK 37 门控一致）。
-4. **没有实现 coloros-mod 的水波纹浮层**（`MBackSurface`）：为了不在系统 UI 里插入自定义 View，
-   改用系统触感反馈（`performHapticFeedback`），视觉表现与 coloros-mod 略有差异。
+4. **手势条触摸反馈已移植 coloros-mod 的水波纹浮层**（`MBackSurface`）：
+   OBack 用 `hook/MBackRipple.kt` 复刻了同样的实现（往 `NavigationBarFrame` 里插入一个
+   `RippleDrawable` 覆盖层），并加了 `mback_ripple_enabled` 开关；
+   差异是 coloros-mod 在 `onAttachedToWindow`/`onLayout` 里预创建覆盖层，
+   而 ColorOS 16 的 `OplusNavigationHandle` 没有这两个方法，OBack 改为**首次按下时惰性创建**。
 5. **coloros-mod 的多任务接管逻辑**（`MBackRecentsHooks` 对 `RecentsTransitionHandler$RecentsController`
    的接管）没有移植：Android 17+ 上从手势返回时系统可能先回到上一个应用。当前用
    「注入 KEYCODE_HOME / KEYCODE_BACK」实现导航，行为接近但不完全等同。
@@ -219,7 +223,15 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 10. **配置页的滑杆会被手势点按改动**：点按落在设置页 `SeekBar` 上会改变数值
     （点按位置 → progress）。做手势测试时请**回到桌面再测**，不要在设置页上测；
     开启「避免触摸穿透」后该现象也会消失。
-11. 配置读取失败（三种通道都拿不到）时退回内置默认值，最多约 5 秒后重试。
+11. **手势条触摸反馈（`mback_ripple_enabled`，默认开启）**：按住手势条时，
+    会在手势条上显示一圈白色光晕（coloros-mod 的 `GestureHooks.MBackSurface`）。
+    - 实现：在手柄所在的 `NavigationBarFrame` 里插入一个透明 View，
+      用 `RippleDrawable`（白色遮罩、圆角 1000px、`argb(64,255,255,255)`）画出胶囊形光晕；
+    - 覆盖层尺寸 = 手柄宽度/高度 + 两侧 `mback_band_padding_dp` 容差，
+      位置与 coloros-mod 一致（按 `mHeight` / `mHandleBottom` 字段计算）；
+    - 松手后延迟 280ms 隐藏，让涟漪自然淡出；
+    - 关闭该开关即可恢复为「只有震动、没有光晕」的表现。
+12. 配置读取失败（三种通道都拿不到）时退回内置默认值，最多约 5 秒后重试。
 
 ---
 
@@ -387,7 +399,8 @@ oback/
         │   ├── OBackApplication.kt     # 模块 App 侧：向框架下发远端配置
         │   ├── core/                   # 日志、配置、Provider、反射工具、远端设置、主题常量
         │   │   ├── ObTheme.kt          # 主题样式常量（MD3 / Miuix）与配置 key
-        │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透
+        │   ├── hook/                   # Hook 安装、手势状态机、防触摸穿透、触摸反馈
+        │   │   ├── MBackRipple.kt      # 手势条触摸反馈（复刻 coloros-mod 的 MBackSurface）
         │   └── ui/                     # 配置界面（Compose 双主题）
         │       ├── ConfigActivity.kt   # ComponentActivity + setContent { ObThemeRoot(state) }
         │       ├── ThemeEngine.kt      # 主题根：MaterialTheme ↔ MiuixTheme 分发
@@ -408,7 +421,7 @@ oback/
 | 动作模型 | 单击 + 长按 | 单击 + 双击 + 按压 + 长按 | 任务要求 |
 | 配置 UI | Compose + COUI | **Compose 双主题**：Material 3（`material3` 1.5.0）+ Miuix（`miuix` 0.9.5-rc01），设置页可即时切换 | 同为 Compose 技术栈；Miuix 无 COUI 依赖，Material You 动态取色体验更好 |
 | 配置下发 | 仅 ContentProvider（`content://…settings`） | **框架远端偏好**（`getRemotePreferences`）+ ContentProvider + 显式广播 三通道 | ColorOS 的 `OplusAppStartupManager` 会拦截后台拉起模块 App，Provider 通道在真机上取不到值 |
-| 水波纹浮层 | 有（`MBackSurface`） | 无（改用触感反馈） | 避免向系统 UI 插入 View，降低卡顿/崩溃风险 |
+| 水波纹浮层 | 有（`MBackSurface`） | 有（`hook/MBackRipple.kt`，惰性创建 + 可开关） | 视觉反馈保持一致；创建时机不同以适配 ColorOS 16 缺少 `onAttachedToWindow` 的手柄 |
 | 多任务接管 | 有（`MBackRecentsHooks`，SDK≥37） | 无 | 依赖 Android 17 内部实现，风险高；用注入按键替代 |
 | 平板任务栏 | 有 | 无 | 手机优先 |
 | 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |

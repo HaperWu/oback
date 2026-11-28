@@ -62,6 +62,12 @@ class ObSettingsState(context: Context) {
     )
         private set
 
+    /** 手势条触摸反馈（涟漪光晕）。 */
+    var rippleEnabled by mutableStateOf(
+        ObConfig.readBool(prefs, ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
+    )
+        private set
+
     // --------------------------------------------------------------- 动作
 
     var actionTap by mutableIntStateOf(
@@ -136,6 +142,11 @@ class ObSettingsState(context: Context) {
         save { putBoolean(ObConfig.KEY_LOG, value) }
     }
 
+    fun updateRippleEnabled(value: Boolean) {
+        rippleEnabled = value
+        save { putBoolean(ObConfig.KEY_RIPPLE, value) }
+    }
+
     fun updateActionTap(value: Int) {
         actionTap = value
         save { putInt(ObConfig.KEY_ACTION_TAP, value) }
@@ -205,6 +216,7 @@ class ObSettingsState(context: Context) {
                 ObConfig.DEFAULT_PREVENT_TOUCH_THROUGH
             )
             .putBoolean(ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
+            .putBoolean(ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
             .putInt(ObTheme.KEY_THEME_STYLE, ObTheme.DEFAULT_THEME_STYLE)
             .apply()
 
@@ -232,6 +244,7 @@ class ObSettingsState(context: Context) {
             ObConfig.DEFAULT_PREVENT_TOUCH_THROUGH
         )
         logEnabled = ObConfig.readBool(prefs, ObConfig.KEY_LOG, ObConfig.DEFAULT_LOG)
+        rippleEnabled = ObConfig.readBool(prefs, ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
 
         publish()
     }

@@ -165,6 +165,12 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 summary = stringResource(R.string.hint_prevent_touch_through)
             )
             SwitchPreference(
+                checked = state.rippleEnabled,
+                onCheckedChange = state::updateRippleEnabled,
+                title = stringResource(R.string.label_ripple),
+                summary = stringResource(R.string.hint_ripple)
+            )
+            SwitchPreference(
                 checked = state.logEnabled,
                 onCheckedChange = state::updateLogEnabled,
                 title = stringResource(R.string.label_log),

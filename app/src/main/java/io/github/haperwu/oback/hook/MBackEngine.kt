@@ -166,6 +166,7 @@ internal object MBackEngine {
     fun reset() {
         for (g in gestures.values) {
             g.longPressRunnable?.let { handler.removeCallbacks(it) }
+            MBackRipple.hide(g.handle)
         }
         gestures.clear()
         pendingTap?.let { handler.removeCallbacks(it) }
@@ -199,6 +200,8 @@ internal object MBackEngine {
                 if (source == Source.HANDLE) MBackClaims.claim(downTime, MBackClaims.SOURCE_HANDLE)
                 if (source == Source.MONITOR) MBackClaims.claim(downTime, MBackClaims.SOURCE_MONITOR)
                 scheduleLongPress(g)
+                // 触摸反馈：手势条位置的涟漪光晕（coloros-mod 的 MBackSurface）
+                if (rippleEnabled()) MBackRipple.show(handle)
                 ObLog.v("down source=$source handle=${handle.javaClass.simpleName}")
             }
 
@@ -211,6 +214,7 @@ internal object MBackEngine {
                 if (abs(dx) > threshold || dy < -threshold) {
                     g.cancelled = true
                     cancelLongPress(g)
+                    MBackRipple.hide(handle)
                     ObLog.v("gesture cancelled by swipe dx=$dx dy=$dy")
                 }
             }
@@ -240,12 +244,14 @@ internal object MBackEngine {
                     }
                 }
                 MBackClaims.release(downTime)
+                MBackRipple.hide(g.handle)
             }
 
             MotionEvent.ACTION_CANCEL -> {
                 val g = gestures.remove(downTime)
                 if (g != null) {
                     cancelLongPress(g)
+                    MBackRipple.hide(g.handle)
                     ObLog.v("gesture cancelled by system")
                 }
                 MBackClaims.release(downTime)
@@ -257,6 +263,7 @@ internal object MBackEngine {
                 if (!g.cancelled) {
                     g.cancelled = true
                     cancelLongPress(g)
+                    MBackRipple.hide(g.handle)
                     ObLog.v("gesture cancelled by multi-touch")
                 }
             }
@@ -406,6 +413,10 @@ internal object MBackEngine {
 
     private fun antiMisfireEnabled(): Boolean =
         ObSettingsClient.bool(ObConfig.KEY_ANTI_MISFIRE, ObConfig.DEFAULT_ANTI_MISFIRE)
+
+    /** 手势条触摸反馈（涟漪）开关。 */
+    private fun rippleEnabled(): Boolean =
+        ObSettingsClient.bool(ObConfig.KEY_RIPPLE, ObConfig.DEFAULT_RIPPLE)
 
     private fun doubleTapIntervalMs(): Int =
         ObSettingsClient.int(ObConfig.KEY_DOUBLE_TAP_INTERVAL, ObConfig.DEFAULT_DOUBLE_TAP_INTERVAL)

@@ -181,6 +181,12 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 onCheckedChange = state::updatePreventTouchThrough
             )
             SwitchRow(
+                title = stringResource(R.string.label_ripple),
+                summary = stringResource(R.string.hint_ripple),
+                checked = state.rippleEnabled,
+                onCheckedChange = state::updateRippleEnabled
+            )
+            SwitchRow(
                 title = stringResource(R.string.label_log),
                 summary = stringResource(R.string.hint_log),
                 checked = state.logEnabled,

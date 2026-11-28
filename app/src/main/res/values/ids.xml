@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 手势条触摸反馈（涟漪）覆盖层在手柄 View 上使用的 tag key -->
+    <item name="oback_ripple_surface" type="id" />
+</resources>

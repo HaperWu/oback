@@ -2,6 +2,41 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.3.0] - 2026-11-28
+
+### 新增
+
+- **手势条触摸反馈**（配置项 `mback_ripple_enabled`，默认开启）：按住手势条时在条上
+  显示一圈白色光晕，复刻 coloros-mod 的 `GestureHooks.MBackSurface`：
+  - 新增 `hook/MBackRipple.kt`：
+    1. 在手柄所在的 `FrameLayout`（ColorOS 16 上实测就是 `NavigationBarFrame`）
+       里以 index 0 插入一个透明 View；
+    2. 背景用 `RippleDrawable`（白色 `GradientDrawable` 遮罩、圆角 1000px、
+       颜色 `argb(64,255,255,255)`），按下手柄时 `setHotspot` + `setPressed(true)`；
+    3. 覆盖层尺寸 = 手柄宽高 + 两侧 `mback_band_padding_dp` 容差，
+       位置按 `mHeight` / `mHandleBottom` 字段计算（与 coloros-mod 一致）；
+    4. 松手后延迟 280ms 隐藏，让涟漪自然淡出。
+  - 覆盖层用 `View.setTag(R.id.oback_ripple_surface, …)` 保存，
+    不依赖 Xposed 辅助 API；所有操作都有异常保护，失败只记日志。
+- 配置页新增「手势条触摸反馈」开关（Material 3 与 Miuix 两套界面同步）。
+
+### 变更
+
+- 版本号：`versionCode 3 → 4`，`versionName 1.2.0 → 1.3.0`（`module.prop` 同步）。
+- README 与分析文档更新：水波纹浮层由「未实现」改为「已移植」，
+  补充 ColorOS 16 上覆盖层宿主的实测结论。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / Android 16 / LSPosed 2.2.1 / API 102）
+
+- 日志：`ripple shown host=NavigationBarFrame size=408x60 at (336,75)`，
+  覆盖层宿主确认为 `NavigationBarFrame`。
+- 截图对比：未触摸时手势条为纯白条；按住时手势条周围出现半透明白色胶囊光晕
+  （手势条中心像素 RGB 由 `(2,4,19)` 变为 `(55,56,68)`，差异区域与预测矩形一致）。
+- 关闭 `mback_ripple_enabled` 后再按住：**像素差为 0**，且不再打印 `ripple shown`。
+- 四类手势全部照常：单击 → `action=BACK kind=0`；按压 250ms → `action=HOME kind=2`；
+  长按 900ms → `action=HOME kind=3`；上滑 → `gesture cancelled by swipe`。
+- SystemUI 无崩溃（`logcat -b crash` 无 OBack/SystemUI 记录）。
+
 ## [1.2.0] - 2026-11-28
 
 ### 新增
@@ -131,6 +166,7 @@
 - 不支持平板任务栏 mBack、coloros-mod 的水波纹浮层与多任务接管逻辑。
 - 编译/目标 SDK 为 37（与 coloros-mod 一致；libxposed AAR 元数据要求 compileSdk ≥ 37）。
 
+[1.3.0]: https://github.com/HaperWu/oback/releases/tag/v1.3.0
 [1.2.0]: https://github.com/HaperWu/oback/releases/tag/v1.2.0
 [1.1.0]: https://github.com/HaperWu/oback/releases/tag/v1.1.0
 [1.0.0]: https://github.com/HaperWu/oback/releases/tag/v1.0.0
