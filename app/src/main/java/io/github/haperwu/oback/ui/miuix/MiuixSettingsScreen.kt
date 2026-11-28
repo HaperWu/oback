@@ -25,6 +25,7 @@ import io.github.haperwu.oback.core.ObTheme
 import io.github.haperwu.oback.ui.LaunchAppField
 import io.github.haperwu.oback.ui.ObSettingsState
 import io.github.haperwu.oback.ui.PickerStyle
+import io.github.haperwu.oback.ui.identityLabels
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -108,6 +109,10 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdTap, state::updateCmdTap)
+                IdentityPreference(
+                    selected = state.cmdIdentityTap,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_TAP, it) }
+                )
             }
             if (state.actionTap == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -125,6 +130,10 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionDoubleTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdDoubleTap, state::updateCmdDoubleTap)
+                IdentityPreference(
+                    selected = state.cmdIdentityDoubleTap,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_DOUBLE_TAP, it) }
+                )
             }
             if (state.actionDoubleTap == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -142,6 +151,10 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdPress, state::updateCmdPress)
+                IdentityPreference(
+                    selected = state.cmdIdentityPress,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_PRESS, it) }
+                )
             }
             if (state.actionPress == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -159,6 +172,10 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             if (state.actionLongPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdLongPress, state::updateCmdLongPress)
+                IdentityPreference(
+                    selected = state.cmdIdentityLongPress,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_LONG_PRESS, it) }
+                )
             }
             if (state.actionLongPress == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -297,4 +314,17 @@ private fun CommandField(value: String, onValueChange: (String) -> Unit) {
             modifier = Modifier.padding(top = 4.dp)
         )
     }
+}
+
+
+/** 「自定义 Shell」的执行身份下拉（Miuix 版）。 */
+@Composable
+private fun IdentityPreference(selected: Int, onSelected: (Int) -> Unit) {
+    OverlayDropdownPreference(
+        items = identityLabels(),
+        selectedIndex = selected,
+        title = stringResource(R.string.label_cmd_identity),
+        summary = stringResource(R.string.hint_cmd_identity),
+        onSelectedIndexChange = { onSelected(it) }
+    )
 }

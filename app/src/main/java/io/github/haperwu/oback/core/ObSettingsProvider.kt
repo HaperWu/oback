@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
+import android.os.Binder
 
 /**
  * 配置读取通道。
@@ -63,6 +65,45 @@ class ObSettingsProvider : ContentProvider() {
     )
 
     override fun getType(uri: Uri): String = "vnd.android.cursor.item/vnd.oback.settings"
+
+    /**
+     * 「自定义 Shell」的执行入口。
+     *
+     * 被 Hook 的 SystemUI 进程通过 `ContentResolver.call()` 把命令交给
+     * 模块 App 执行（用于「以用户身份 / root 身份」运行）。
+     *
+     * 安全：只有 **SystemUI 进程** 才能调用本方法 —— 用
+     * `Binder.getCallingUid()` 与 SystemUI 的 uid 比对，避免任意应用
+     * 把 OBack 当成命令执行器。
+     */
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != ObExec.METHOD_EXEC) return null
+        val ctx = context ?: return null
+        val caller = Binder.getCallingUid()
+        val expected = ObExec.systemUiUid(ctx)
+        if (expected <= 0 || caller != expected) {
+            ObLog.w("exec rejected: caller uid=$caller, expected systemui uid=$expected")
+            return Bundle().apply {
+                putInt(ObExec.RESULT_EXIT, -1)
+                putString(ObExec.RESULT_ERROR, "调用方不是 SystemUI，已拒绝执行")
+            }
+        }
+        val command = extras?.getString(ObExec.EXTRA_COMMAND).orEmpty()
+        val identity = extras?.getInt(ObExec.EXTRA_IDENTITY, ObConfig.IDENTITY_USER) ?: ObConfig.IDENTITY_USER
+        if (command.isBlank()) {
+            return Bundle().apply {
+                putInt(ObExec.RESULT_EXIT, -1)
+                putString(ObExec.RESULT_ERROR, "命令为空")
+            }
+        }
+        ObLog.i("exec request from systemui: identity=$identity cmd=$command")
+        val result = ObExec.execute(command, identity)
+        return Bundle().apply {
+            putInt(ObExec.RESULT_EXIT, result.exit)
+            putString(ObExec.RESULT_OUTPUT, result.output)
+            result.error?.let { putString(ObExec.RESULT_ERROR, it) }
+        }
+    }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 

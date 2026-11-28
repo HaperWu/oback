@@ -459,3 +459,36 @@ I OBack : action=LAUNCH_APP kind=0
 I OBack : custom shell action (kind=0 launch=com.oplus.camera): monkey -p com.oplus.camera -c android.intent.category.LAUNCHER 1
 I OBack : custom shell action finished (kind=0 launch=com.oplus.camera) exit=0 out=bash arg: -p …
 ```
+
+### 11.6 「自定义 Shell」的执行身份（v1.6.0）
+
+coloros-mod 没有自定义 shell 功能，因此这一节是 OBack 独有的扩展。
+
+| 身份 | 配置值 | 执行位置 | 真机实测身份 |
+| --- | --- | --- | --- |
+| 系统 UI 进程 | `0` | ColorOS SystemUI 进程内就地执行（`sh -c`） | `uid=10235(u0_a235)`、`context=u:r:untrusted_app:s0` |
+| 用户身份（模块 App） | `1` | 委派到模块 App 进程执行 | `uid=10354(u0_a354)`、`context=u:r:untrusted_app:s0` |
+| root 权限 | `2` | 委派到模块 App 进程并经 `su -c` 执行 | `uid=0(root)`、`context=u:r:ksu:s0` |
+
+实现要点：
+
+- 执行器统一放在 `core/ObExec.kt`（`execProcess()` 负责超时与输出截断，
+  `executeWithSu()` 依次尝试 `su`、`/system/bin/su`、`/system/xbin/su`、`/debug_ramdisk/su`）。
+- 跨进程委派走 `ContentResolver.call(content://io.github.haperwu.oback.settings, "exec", …)`；
+  `ObSettingsProvider.call()` 用 `Binder.getCallingUid()` 与 SystemUI 的 uid 比对，
+  非 SystemUI 调用一律拒绝并记日志 —— 避免把模块 App 变成公共命令执行器。
+- 关键事实：**在 SystemUI 进程里拿不到 `su`**（`/system/bin/su` 在该进程的挂载命名空间里
+  不存在，`exec` 返回 `inaccessible or not found`）；而在模块 App 进程里 `su` 可用，
+  因此 root 身份必须委派到 App 进程执行，并由用户给 **OBack** 授权。
+- 边界：模块 App 被「强制停止」后系统不会为它启动 Provider 进程，
+  用户身份 / root 身份会报 `Unknown authority`，打开一次设置页即可恢复。
+
+日志证据：
+
+```
+# SystemUI 侧
+I OBack : custom shell action (kind=0 identity=root): id; echo host=$(hostname) 2>/dev/null; echo done
+I OBack : custom shell action finished (kind=0) exit=0 out=uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0
+# 模块 App 侧
+I OBack : exec request from systemui: identity=2 cmd=id; echo host=$(hostname) 2>/dev/null; echo done
+```

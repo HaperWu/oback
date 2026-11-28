@@ -336,7 +336,11 @@ internal object MBackEngine {
             // 自定义 shell 命令：交给后台线程执行，绝不在这里阻塞手势线程。
             val slot = slotOf(kind)
             val command = ObSettingsClient.string(ObConfig.CMD_KEYS[slot], "")
-            ShellRunner.run(command, "kind=$kind")
+            val identity = ObSettingsClient.int(
+                ObConfig.CMD_IDENTITY_KEYS[slot],
+                ObConfig.DEFAULT_CMD_IDENTITY
+            )
+            ShellRunner.run(command, "kind=$kind", identity)
             return
         }
         if (action == ObConfig.ACTION_LAUNCH_APP) {

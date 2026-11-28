@@ -2,6 +2,32 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.6.0] - 2026-11-28
+
+### 新增
+- **自定义 Shell 的「执行身份」选择**：四个手势槽位各自可选择这条命令以哪种身份运行：
+  - `0` **系统 UI 进程** —— 在 ColorOS SystemUI 进程内就地执行（默认，行为与 1.5.0 一致）；
+  - `1` **用户身份（模块 App）** —— 委派到模块 App 进程执行；
+  - `2` **root 权限** —— 委派到模块 App 进程并经 `su -c` 执行（需在 KernelSU/Magisk 给 OBack 授权）。
+- 配套配置项 `mback_cmd_identity_tap` / `_double_tap` / `_press` / `_long_press`（默认 `0`）。
+- 设置页在自定义命令输入框下方新增「执行身份」下拉（MD3 `DropdownRow` / Miuix `OverlayDropdownPreference`）。
+- 新增 `core/ObExec.kt`：统一的命令执行器（超时 10 秒、输出截断 256 字符、`su` 候选路径探测）。
+- `ObSettingsProvider` 新增 `call("exec", …)` 通道：用 `Binder.getCallingUid()` 校验调用方
+  确实是 SystemUI 才执行，避免被任意应用当成命令执行器。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / SDK 36 / KernelSU）
+- 系统 UI 进程身份：`uid=10235(u0_a235)`（ColorOS 16 的 SystemUI 不是 system 用户）。
+- 用户身份：`uid=10354(u0_a354) groups=…,9997(everybody) context=u:r:untrusted_app:s0`。
+- root 身份：`uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0` ✅。
+- App 侧日志 `exec request from systemui: identity=2 cmd=…`，SystemUI 侧
+  `custom shell action finished (kind=0) exit=0 out=uid=0(root) …`。
+- 两套主题的「执行身份」下拉都渲染正常（截图）。
+- 已知边界：模块 App 被「强制停止」后系统不会为它启动 Provider 进程，
+  用户身份 / root 身份会报 `Unknown authority`，打开一次设置页即可恢复。
+
+### 变更
+- `mback_cmd_*` 的提示文案改为「命令会以所选身份执行」；排查表补充 root 身份的授权指引。
+
 ## [1.5.0] - 2026-11-28
 
 ### 新增

@@ -44,6 +44,7 @@ import io.github.haperwu.oback.core.ObTheme
 import io.github.haperwu.oback.ui.LaunchAppField
 import io.github.haperwu.oback.ui.ObSettingsState
 import io.github.haperwu.oback.ui.PickerStyle
+import io.github.haperwu.oback.ui.identityLabels
 import kotlin.math.roundToInt
 
 /**
@@ -102,6 +103,10 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdTap, state::updateCmdTap)
+                IdentityRow(
+                    selected = state.cmdIdentityTap,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_TAP, it) }
+                )
             }
             if (state.actionTap == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -119,6 +124,10 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionDoubleTap == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdDoubleTap, state::updateCmdDoubleTap)
+                IdentityRow(
+                    selected = state.cmdIdentityDoubleTap,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_DOUBLE_TAP, it) }
+                )
             }
             if (state.actionDoubleTap == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -136,6 +145,10 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdPress, state::updateCmdPress)
+                IdentityRow(
+                    selected = state.cmdIdentityPress,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_PRESS, it) }
+                )
             }
             if (state.actionPress == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -153,6 +166,10 @@ fun Md3SettingsScreen(state: ObSettingsState) {
             )
             if (state.actionLongPress == ObConfig.ACTION_CUSTOM) {
                 CommandField(state.cmdLongPress, state::updateCmdLongPress)
+                IdentityRow(
+                    selected = state.cmdIdentityLongPress,
+                    onSelected = { state.updateCmdIdentity(ObConfig.SLOT_LONG_PRESS, it) }
+                )
             }
             if (state.actionLongPress == ObConfig.ACTION_LAUNCH_APP) {
                 LaunchAppField(
@@ -343,6 +360,18 @@ private fun CommandField(value: String, onValueChange: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
     }
+}
+
+/** 「自定义 Shell」的执行身份下拉。 */
+@Composable
+private fun IdentityRow(selected: Int, onSelected: (Int) -> Unit) {
+    DropdownRow(
+        title = stringResource(R.string.label_cmd_identity),
+        summary = stringResource(R.string.hint_cmd_identity),
+        items = identityLabels(),
+        selectedIndex = selected,
+        onSelected = onSelected
+    )
 }
 
 @Composable

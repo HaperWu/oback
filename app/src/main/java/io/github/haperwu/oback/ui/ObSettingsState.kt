@@ -121,6 +121,30 @@ class ObSettingsState(context: Context) {
     var cmdLongPress by mutableStateOf(ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS))
         private set
 
+    /** 自定义命令的执行身份：轻触。 */
+    var cmdIdentityTap by mutableIntStateOf(
+        ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+    )
+        private set
+
+    /** 自定义命令的执行身份：双击。 */
+    var cmdIdentityDoubleTap by mutableIntStateOf(
+        ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_DOUBLE_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+    )
+        private set
+
+    /** 自定义命令的执行身份：按压。 */
+    var cmdIdentityPress by mutableIntStateOf(
+        ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
+    )
+        private set
+
+    /** 自定义命令的执行身份：长按。 */
+    var cmdIdentityLongPress by mutableIntStateOf(
+        ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_LONG_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
+    )
+        private set
+
     // --------------------------------------------------------------- 参数
 
     var doubleTapInterval by mutableIntStateOf(
@@ -244,6 +268,24 @@ class ObSettingsState(context: Context) {
         save { putString(ObConfig.KEY_CMD_LONG_PRESS, value) }
     }
 
+    /** 更新某个手势槽位的自定义命令执行身份。 */
+    fun updateCmdIdentity(slot: Int, identity: Int) {
+        val key = ObConfig.CMD_IDENTITY_KEYS.getOrNull(slot) ?: return
+        when (slot) {
+            ObConfig.SLOT_TAP -> if (cmdIdentityTap == identity) return
+            ObConfig.SLOT_DOUBLE_TAP -> if (cmdIdentityDoubleTap == identity) return
+            ObConfig.SLOT_PRESS -> if (cmdIdentityPress == identity) return
+            ObConfig.SLOT_LONG_PRESS -> if (cmdIdentityLongPress == identity) return
+        }
+        when (slot) {
+            ObConfig.SLOT_TAP -> cmdIdentityTap = identity
+            ObConfig.SLOT_DOUBLE_TAP -> cmdIdentityDoubleTap = identity
+            ObConfig.SLOT_PRESS -> cmdIdentityPress = identity
+            ObConfig.SLOT_LONG_PRESS -> cmdIdentityLongPress = identity
+        }
+        save { putInt(key, identity) }
+    }
+
     /**
      * 拖动滑块时只更新界面，松手（onValueChangeFinished）才落盘，
      * 避免每移动 1dp 就写一次 SharedPreferences 并广播。
@@ -300,6 +342,10 @@ class ObSettingsState(context: Context) {
             .putString(ObConfig.KEY_CMD_DOUBLE_TAP, "")
             .putString(ObConfig.KEY_CMD_PRESS, "")
             .putString(ObConfig.KEY_CMD_LONG_PRESS, "")
+            .putInt(ObConfig.KEY_CMD_IDENTITY_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+            .putInt(ObConfig.KEY_CMD_IDENTITY_DOUBLE_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+            .putInt(ObConfig.KEY_CMD_IDENTITY_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
+            .putInt(ObConfig.KEY_CMD_IDENTITY_LONG_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
             .putString(ObConfig.KEY_LAUNCH_TAP, "")
             .putString(ObConfig.KEY_LAUNCH_DOUBLE_TAP, "")
             .putString(ObConfig.KEY_LAUNCH_PRESS, "")
@@ -337,6 +383,20 @@ class ObSettingsState(context: Context) {
         cmdDoubleTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP)
         cmdPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS)
         cmdLongPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_LONG_PRESS)
+        cmdIdentityTap =
+            ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_TAP, ObConfig.DEFAULT_CMD_IDENTITY)
+        cmdIdentityDoubleTap = ObConfig.readInt(
+            prefs,
+            ObConfig.KEY_CMD_IDENTITY_DOUBLE_TAP,
+            ObConfig.DEFAULT_CMD_IDENTITY
+        )
+        cmdIdentityPress =
+            ObConfig.readInt(prefs, ObConfig.KEY_CMD_IDENTITY_PRESS, ObConfig.DEFAULT_CMD_IDENTITY)
+        cmdIdentityLongPress = ObConfig.readInt(
+            prefs,
+            ObConfig.KEY_CMD_IDENTITY_LONG_PRESS,
+            ObConfig.DEFAULT_CMD_IDENTITY
+        )
         launchTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_TAP)
         launchDoubleTapPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_DOUBLE_TAP)
         launchPressPkg = ObConfig.readString(prefs, ObConfig.KEY_LAUNCH_PRESS)

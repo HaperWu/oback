@@ -158,6 +158,10 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_cmd_double_tap` | 双击 → 自定义命令 | 空 | 同上（双击） |
 | `mback_cmd_press` | 按压 → 自定义命令 | 空 | 同上（按压） |
 | `mback_cmd_long_press` | 长按 → 自定义命令 | 空 | 同上（长按） |
+| `mback_cmd_identity_tap` | 轻触 → 执行身份 | `0` 系统 UI 进程 | 这条自定义命令用什么身份跑（0 系统 UI 进程 / 1 用户身份 / 2 root，详见 §5.2） |
+| `mback_cmd_identity_double_tap` | 双击 → 执行身份 | `0` 系统 UI 进程 | 同上（双击） |
+| `mback_cmd_identity_press` | 按压 → 执行身份 | `0` 系统 UI 进程 | 同上（按压） |
+| `mback_cmd_identity_long_press` | 长按 → 执行身份 | `0` 系统 UI 进程 | 同上（长按） |
 | `mback_launch_tap` | 轻触 → 启动应用 | 空 | 当「轻触手势条」动作选 **启动应用** 时要拉起的应用包名 |
 | `mback_launch_double_tap` | 双击 → 启动应用 | 空 | 同上（双击） |
 | `mback_launch_press` | 按压 → 启动应用 | 空 | 同上（按压） |
@@ -201,8 +205,29 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 
 1. 在「动作配置」里把对应动作改成 **自定义 Shell**；
 2. 该动作下方会出现一个命令输入框，填入要执行的 shell 命令；
-3. 手势触发时，命令在 **SystemUI 进程**里以 `sh -c` 执行（10 秒超时，输出截断到
+3. 输入框下方还有一个 **「执行身份」** 下拉，决定这条命令以什么身份运行（见下）；
+4. 手势触发时，命令在 **SystemUI 进程**里以 `sh -c` 执行（10 秒超时，输出截断到
    256 字符并写进 `OBack` 日志）。
+
+#### 执行身份（三种）
+
+| 选项 | 配置值 | 命令在哪里跑 | 实际 uid（真机实测） |
+| --- | --- | --- | --- |
+| **系统 UI 进程** | `0` | ColorOS 的 SystemUI 进程内就地执行 | `uid=10235(u0_a235)`（ColorOS 16 的 SystemUI **不是** system 用户） |
+| **用户身份（模块 App）** | `1` | 委派到模块 App 进程执行 | `uid=10354(u0_a354)`，`context=u:r:untrusted_app:s0` |
+| **root 权限** | `2` | 委派到模块 App 进程，经 `su -c` 执行 | `uid=0(root)`，`context=u:r:ksu:s0` |
+
+- 选择 **用户身份 / root** 时，SystemUI 通过 `ContentResolver.call()` 把命令交给模块
+  App 的 Provider 执行；Provider 用 `Binder.getCallingUid()` 校验调用方确实是
+  SystemUI 才执行，避免被任意应用当成命令执行器。
+- 选择 **root** 时，需要在 KernelSU / Magisk 里给 **OBack**（不是给 SystemUI）授予 root
+  权限；未授权时日志会明确提示 `su 不可用` 或 KernelSU 的拒绝信息。
+- 如果模块 App 被「强制停止」过（系统把它标记为 stopped 状态），系统不会再为它启动
+  Provider 进程，此时用户身份 / root 身份会报 `Unknown authority` —— 打开一次 OBack
+  设置页即可恢复。
+- 因为 root / 用户身份是在模块 App 进程里跑的，它们的权限由 **模块 App** 决定：
+  `input keyevent`、`monkey`、`dumpsys` 等系统工具可用；写 `/data/system` 之类仍会被
+  SELinux 拒绝（root 身份也不一定能绕过全部 SELinux 限制）。
 
 #### 真机验证过的命令配方（OnePlus PKR110 / ColorOS 16）
 
@@ -231,14 +256,15 @@ adb logcat -d -s OBack | grep "custom shell"
 | --- | --- | --- |
 | `exit=255` + `package=com.android.shell does not belong to uid=10235` | `am` 要求调用方是 shell 身份，模块是应用 uid | 改用 `monkey -p <包名> -c android.intent.category.LAUNCHER 1` |
 | `exit=255` + `Background activity launch blocked` | 后台启动 Activity 被系统拦 | 同上，或改用不需要启动界面的命令（`input keyevent` 等） |
-| `exit=127` + `su: inaccessible or not found` | SELinux 不允许应用域执行 `su` | 无法提权；用应用 uid 能做的事代替 |
+| `exit=127` + `su: inaccessible or not found` | 在 **系统 UI 进程** 身份下，SELinux 不允许应用域执行 `su` | 改用「用户身份」或「root 权限」执行身份（root 需要给 OBack 授权） |
 | `exit=127` + `am: not found` | `PATH` 里没有 `am` | 写绝对路径 `/system/bin/am`（但仍受上一条身份限制） |
 | `Permission denied`（写文件） | `system` 用户不能写 `/data/local/tmp`、`/data/system` | 换成系统应用可写路径，或仅做只读/按键操作 |
 | `exit=0` 但界面没变化 | 命令本身成功，但 ColorOS 不响应（例如 `KEYCODE_CAMERA` 在桌面被忽略） | 换一种触发方式（例如 `monkey` 启动应用） |
 
-> ⚠️ 该命令运行在系统 UI 进程（`system` 用户，`u0_a235`）里，权限很高，请只填写自己信任的命令。
-> 模块不会自动提权，也**不会**绕过 Android 的后台启动限制 —— 这些限制来自系统策略，
-> 不是模块故障。
+> ⚠️ 该命令运行在所选的执行身份里（系统 UI 进程 = `u0_a235`；用户身份 = 模块 App 的
+> `u0_a354`；root = `uid 0`），权限很高，请只填写自己信任的命令。
+> 模块**不会**自动提权 —— root 身份需要你在 KernelSU / Magisk 里显式授权给 OBack；
+> 模块也**不会**绕过 Android 的后台启动限制 —— 这些限制来自系统策略，不是模块故障。
 
 ### 5.3 隐藏 OBack 的桌面图标
 
@@ -544,6 +570,7 @@ oback/
 | 防触摸穿透 | ①摘导航栏窗口 `FLAG_SLIPPERY` ②插入 `GestureBlockSurface` 拦截 View ③`OnComputeInternalInsetsListener` 裁剪 `touchableRegion` | ①清 `FLAG_NOT_TOUCHABLE`+`FLAG_SLIPPERY` ②`NavigationBar` 的 `mOnComputeInternalInsetsListener` 写 `InternalInsetsInfo.touchableRegion`（Android 16 已无 setter，直接写 `Region` 字段） | 同一思路（让导航栏窗口成为真实触摸目标），但适配 Android 16 的 insets API，且不向系统 UI 插入自定义 View |
 | 双通道去重 | 靠 claim 机制（downTime 精确匹配） | claim + 80ms downTime 时间窗 | Android 16 两条通道的 downTime 可能相差 1~2ms |
 | 自定义 Shell | 无 | 有（`hook/ShellRunner.kt`，4 个手势各一条命令，10s 超时、输出截断 256 字符） | 增强功能 |
+| 自定义 Shell 执行身份 | 无 | 有（系统 UI 进程 / 用户身份 / root 三选一；用户与 root 身份经 Provider 委派到模块 App 进程执行，Provider 用 `Binder.getCallingUid()` 校验调用方） | SystemUI 进程里拿不到 `su`（挂载命名空间 + SELinux），root 必须委派到 App 进程 |
 | 启动应用 | 无 | 有（设置页弹窗选应用 → `monkey -p <包名> -c android.intent.category.LAUNCHER 1`） | 增强功能；`am` 在应用 uid 下会被系统拒绝，故用 monkey 注入 |
 | 编译/目标 SDK | 37 | 37（`compileSdk 37` + `compileSdkMinor 2`） | libxposed api/service 102.0.0 的 AAR 元数据要求 compileSdk ≥ 37；Miuix 0.9.5-rc01 要求 `compileSdkMinor ≥ 2`（SDK 平台目录名 `android-37.2`） |
 | Kotlin 插件 | AGP 9 内置 Kotlin（仅声明 compose 插件） | AGP 9 内置 Kotlin + 显式 `kotlin-gradle-plugin 2.4.21` + compose 插件 2.4.21 | Miuix 0.9.5-rc01 由 Kotlin 2.4.21 编译，AGP 9.1 内置的 Kotlin 2.2.10 无法读取其元数据 |

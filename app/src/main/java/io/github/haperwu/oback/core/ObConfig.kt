@@ -135,6 +135,38 @@ object ObConfig {
     /** 槽位 → 自定义命令配置 key。 */
     val CMD_KEYS = arrayOf(KEY_CMD_TAP, KEY_CMD_DOUBLE_TAP, KEY_CMD_PRESS, KEY_CMD_LONG_PRESS)
 
+    // ---------------- 自定义命令的执行身份（每个手势一个） ----------------
+
+    /**
+     * 「以系统 UI 进程中执行」：命令在 ColorOS SystemUI 进程内就地运行。
+     *
+     * ColorOS 16 上 SystemUI 以 `u0_aXXX`（普通应用 uid）运行，
+     * 不是传统的 system 用户。
+     */
+    const val IDENTITY_SYSTEMUI = 0
+
+    /** 「以用户身份执行」：命令在模块 App 进程内运行（普通应用权限）。 */
+    const val IDENTITY_USER = 1
+
+    /** 「以 root 权限执行」：命令在模块 App 进程内经 `su -c` 运行。 */
+    const val IDENTITY_ROOT = 2
+
+    const val KEY_CMD_IDENTITY_TAP = "mback_cmd_identity_tap"
+    const val KEY_CMD_IDENTITY_DOUBLE_TAP = "mback_cmd_identity_double_tap"
+    const val KEY_CMD_IDENTITY_PRESS = "mback_cmd_identity_press"
+    const val KEY_CMD_IDENTITY_LONG_PRESS = "mback_cmd_identity_long_press"
+
+    /** 与 [CMD_KEYS] 一一对应：手势槽位 → 执行身份配置 key。 */
+    val CMD_IDENTITY_KEYS = arrayOf(
+        KEY_CMD_IDENTITY_TAP,
+        KEY_CMD_IDENTITY_DOUBLE_TAP,
+        KEY_CMD_IDENTITY_PRESS,
+        KEY_CMD_IDENTITY_LONG_PRESS
+    )
+
+    /** 默认执行身份：在 SystemUI 进程内执行。 */
+    const val DEFAULT_CMD_IDENTITY = IDENTITY_SYSTEMUI
+
     // ---------------- 「启动应用」动作要拉起的包名（每个手势一个） ----------------
 
     const val KEY_LAUNCH_TAP = "mback_launch_tap"

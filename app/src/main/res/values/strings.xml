@@ -35,9 +35,14 @@
     <string name="hint_action_long_press">按住达到系统长按时长（500ms）时立即执行的动作</string>
 
     <!-- 自定义 shell 命令 -->
+    <string name="label_cmd_identity">执行身份</string>
+    <string name="hint_cmd_identity">选择这条自定义命令以哪种身份运行</string>
+    <string name="identity_systemui">系统 UI 进程</string>
+    <string name="identity_user">用户身份（模块 App）</string>
+    <string name="identity_root">root 权限</string>
     <string name="label_custom_command">自定义命令</string>
     <string name="hint_custom_command">该手势触发时执行的 shell 命令（以 sh -c 运行）</string>
-    <string name="hint_custom_warning">命令在系统 UI 进程（system 用户）中执行，权限很高，请只填写自己信任的命令</string>
+    <string name="hint_custom_warning">命令会以所选身份执行，权限可能很高，请只填写自己信任的命令</string>
 
     <!-- 参数 -->
     <string name="label_double_tap_interval">双击判定窗口</string>
