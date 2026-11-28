@@ -2,6 +2,30 @@
 
 所有 notable 的变更记录在此文件。
 
+## [1.6.2] - 2026-11-28
+
+### 新增
+- **`am start` 原生通道**（`hook/AmStartHelper.kt`）：把 `am start …`（兼容 `su -c am start …`
+  写法）解析成 `Intent`，用当前进程的 `Context.startActivity()` 直接交给 AMS。
+  - 解决 `am` CLI 的身份陷阱：`am start` 会把调用方声明成 com.android.shell，
+    AMS 校验「调用包必须属于调用 uid」，所以在模块 App / SystemUI 里跑会报
+    `Permission Denial: package=com.android.shell does not belong to uid=…`，
+    只有 root 才能放行；而「启动 exported Activity」本身不需要 root。
+  - 好处：启动类命令**不再需要 root**，也**不再依赖模块 App 在后台**。
+  - 支持 `-n/--component`、`-a/--action`、`-d/--data`、`-t/--type`、`-c/--category`、
+    `-e/--es key value`、`-f flags`、`--user`；解析或调用失败自动回退普通 shell。
+
+### 改进
+- 委派失败（ColorOS 拦截后台拉起模块 App）时，日志明确提示
+  「请打开一次 OBack 设置页，或在 ColorOS『自启动管理』里允许 OBack」。
+
+### 真机验证（OnePlus PKR110 / ColorOS 16 / SDK 36 / KernelSU）
+- 模块 App **存活** + 用户身份 + `su -c am start -n com.heytap.speechassist/.business.lockscreen.FloatSpeechActivity`
+  → 委派到模块 App 以 root 执行 → `exit=0 out=Starting: Intent { cmp=com.heytap.speechassist/… }` ✓
+- 模块 App **被强制停止**（最坏情况）→ 委派报 `Unknown authority` → 退回 SystemUI 进程
+  → `am start executed via ActivityManager: com.heytap.speechassist/com.heytap.speechassist.business.lockscreen.FloatSpeechActivity`
+  → 语音助手浮窗正常拉起 ✓（**不需要 root**）。
+
 ## [1.6.1] - 2026-11-28
 
 ### 修复

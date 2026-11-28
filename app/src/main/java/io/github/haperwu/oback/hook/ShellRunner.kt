@@ -1,12 +1,15 @@
 package io.github.haperwu.oback.hook
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import io.github.haperwu.oback.core.ObApp
 import io.github.haperwu.oback.core.ObConfig
 import io.github.haperwu.oback.core.ObExec
 import io.github.haperwu.oback.core.ObLog
+import io.github.haperwu.oback.core.ObWakeReceiver
 
 /**
  * 自定义 shell 命令执行器。
@@ -27,6 +30,9 @@ import io.github.haperwu.oback.core.ObLog
  * - root 身份请只填写自己完全信任的命令。
  */
 internal object ShellRunner {
+
+    /** 唤醒模块 App 后等待其进程起来的时间（毫秒）。 */
+    private const val WAKE_WAIT_MS = 600L
 
     /** 委派执行时使用的 Provider 地址。 */
     private val PROVIDER_URI: Uri = Uri.parse("content://${ObConfig.AUTHORITY}")
@@ -51,13 +57,17 @@ internal object ShellRunner {
                     ObConfig.IDENTITY_SYSTEMUI -> executeLocally(cmd, label)
                     ObConfig.IDENTITY_ROOT -> executeAsRoot(cmd, label)
                     else -> {
-                        // 用户身份：优先委派给模块 App；委派不了就地执行，保证命令一定会跑。
+                        // 用户身份：优先委派给模块 App；委派不了就先唤醒模块 App 再试一次，
+                        // 仍然不行就地执行，保证命令一定会跑。
                         if (!executeViaApp(cmd, label, identity)) {
-                            ObLog.w(
-                                "custom shell action ($label): delegation failed, " +
-                                    "falling back to systemui process"
-                            )
-                            executeLocally(cmd, label)
+                            wakeUpModuleApp()
+                            if (!executeViaApp(cmd, label, identity)) {
+                                ObLog.w(
+                                    "custom shell action ($label): delegation failed, " +
+                                        "falling back to systemui process"
+                                )
+                                executeLocally(cmd, label)
+                            }
                         }
                     }
                 }
@@ -76,8 +86,17 @@ internal object ShellRunner {
 
     /** 在当前（SystemUI）进程内执行。 */
     private fun executeLocally(cmd: String, label: String) {
+        // `am start …` 走原生通道：直接用当前进程的 Context 调 AMS，
+        // 既不需要 root，也不需要模块 App 在后台（见 AmStartHelper 的说明）。
+        if (AmStartHelper.looksLikeAmStart(cmd) && executeViaActivityManager(cmd)) return
         val result = ObExec.execProcess(listOf("sh", "-c", cmd))
         report(result.exit, result.output, result.error, label)
+    }
+
+    /** 用当前进程的 Context 直接调 AMS 启动 Activity（`am start` 原生通道）。 */
+    private fun executeViaActivityManager(cmd: String): Boolean {
+        val context = ObApp.currentApplication() ?: return false
+        return AmStartHelper.tryStart(context, cmd)
     }
 
     /**
@@ -136,7 +155,40 @@ internal object ShellRunner {
             //   W OplusAppStartupManager: prevent start io.github.haperwu.oback …
             // 这时 Provider 根本起不来 → Unknown authority。
             ObLog.w("custom shell action failed ($label): " + t)
+            ObLog.w(
+                "custom shell action ($label): 模块 App 暂时无法被拉起" +
+                    "（ColorOS 会拦截后台启动）。请打开一次 OBack 设置页，" +
+                    "或在 ColorOS「自启动管理」里允许 OBack；本次退回 SystemUI 进程执行。"
+            )
             false
+        }
+    }
+
+    /**
+ * 唤醒模块 App。
+ *
+ * 模块 App 被强制停止（包处于 stopped 状态）或被 ColorOS 的后台管控挡住时，
+ * Provider 起不来，委派必然失败。这里用**显式广播 + FLAG_INCLUDE_STOPPED_PACKAGES**
+ * 把它的进程叫醒（广播能启动处于 stopped 状态的包），随后那次委派就能成功。
+ *
+ * 唤醒后等待 [WAKE_WAIT_MS] 毫秒给系统时间拉起进程。
+ */
+    private fun wakeUpModuleApp() {
+        val context = ObApp.currentApplication()
+        if (context == null) {
+            ObLog.w("cannot wake module app: no application context")
+            return
+        }
+        try {
+            val intent = Intent(ObWakeReceiver.ACTION_WAKE).apply {
+                component = ComponentName(ObWakeReceiver.PACKAGE_NAME, ObWakeReceiver.RECEIVER_CLASS)
+                addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+            }
+            context.sendBroadcast(intent)
+            ObLog.i("wake-up broadcast sent to module app")
+            Thread.sleep(WAKE_WAIT_MS)
+        } catch (t: Throwable) {
+            ObLog.w("wake module app failed: " + t)
         }
     }
 

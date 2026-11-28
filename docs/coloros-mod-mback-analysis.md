@@ -546,3 +546,53 @@ I OBack : custom shell action finished (kind=0) exit=0 out=A | B | 10235 | u:r:p
 `/data/local/tmp`（`ls: /data/local/tmp: Permission denied`、
 `sh: can't create …: Permission denied`），需要落盘的自定义命令应放在模块 App 的私有
 目录，或改用 root 身份执行。
+
+### §11.8 `am start` 的身份陷阱与原生通道（v1.6.2）
+
+**现象**：用户想在轻触手势条时启动 ColorOS 的语音助手浮窗
+`am start -n com.heytap.speechassist/.business.lockscreen.FloatSpeechActivity`，
+用应用 uid 执行报 `Permission Denial: package=com.android.shell does not belong to uid=…`，
+只能加 `su -c`；而加了 root 又必须依赖模块 App 进程存活（见 §11.7）。
+
+**根因**：`am` 是 `ActivityManagerShellCommand`，它把调用方声明成 **com.android.shell** 这个包，
+AMS 会校验「调用包必须属于调用 uid」。模块 App（u0_a354）和 SystemUI（u0_a235）都不是
+com.android.shell 的 uid ⇒ 校验失败；root（uid 0）才放行。
+但**启动 Activity 本身不需要 root** —— 只要目标 Activity 是 exported 的，任何应用都能启动。
+
+**实现**（`hook/AmStartHelper.kt`）：把命令词法分析后识别 `am start`，解析成 `Intent`，
+用当前进程的 `Context.startActivity()` 交给 AMS：
+
+| 支持的参数 | 说明 |
+|---|---|
+| `-n / --component` | 目标组件 `pkg/cls` |
+| `-a / --action` | 动作 |
+| `-d / --data` | data URI |
+| `-t / --type` | MIME |
+| `-c / --category` | 类别 |
+| `-e / --es key value` | 字符串 extra |
+| `-f flags` / `--user` / `-W` | 标志与用户（`-W` 等仅识别不生效） |
+
+`su -c am start …`、`su -c "am start …"` 会先剥掉 `su`/`-c` 前缀再解析；
+解析不出目标或调用失败时返回 false，由调用方回退普通 shell。
+
+**执行顺序**：
+1. 「系统 UI 进程」身份 → 直接走原生通道（不需要 root、不需要模块 App）；
+2. 「用户身份 / root 身份」→ 先委派给模块 App（尊重用户选择的身份）；
+3. 委派失败（ColorOS 拦截后台拉起）→ 退回 SystemUI 进程 → 再走原生通道 ✓。
+
+**真机验证**：
+
+```
+# 模块 App 存活 + 用户身份 + su -c am start …
+exec request from systemui: identity=1 cmd=su -c am start -n com.heytap.speechassist/…
+custom shell action finished (kind=0) exit=0 out=Starting: Intent { cmp=com.heytap.speechassist/… }
+
+# 模块 App 被强制停止（最坏情况）
+W OBack : custom shell action failed (kind=0): Unknown authority io.github.haperwu.oback.settings
+W OBack : 模块 App 暂时无法被拉起（ColorOS 会拦截后台启动）… 本次退回 SystemUI 进程执行。
+W OBack : delegation failed, falling back to systemui process
+I OBack : am start executed via ActivityManager: com.heytap.speechassist/com.heytap.speechassist.business.lockscreen.FloatSpeechActivity
+```
+
+→ 语音助手浮窗正常拉起，且**不需要 root**、**不依赖模块 App 在后台** ✓
+

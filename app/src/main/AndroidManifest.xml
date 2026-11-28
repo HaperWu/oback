@@ -67,6 +67,19 @@
             android:exported="true" />
 
         <!--
+          唤醒接收器：模块 App 被强制停止（包处于 stopped 状态）时，被 Hook 的 SystemUI
+          用显式广播 + FLAG_INCLUDE_STOPPED_PACKAGES 把它叫醒，否则 Provider 起不来，
+          委派执行必然失败。接收器内部会校验调用方 uid 必须是 SystemUI。
+        -->
+        <receiver
+            android:name=".core.ObWakeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="io.github.haperwu.oback.action.WAKE" />
+            </intent-filter>
+        </receiver>
+
+        <!--
           保活服务：让模块 App 进程常驻，保证「用户身份 / root 身份」的自定义命令
           在模块 App 不在前台时也能被委派执行。
         -->

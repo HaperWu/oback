@@ -246,6 +246,29 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
   `/data/local/tmp`（`Permission denied`），所以需要落盘的命令建议放在模块 App 的
   私有目录或用 root 身份执行。
 
+#### `am start` 的身份陷阱与「原生通道」
+
+`am start …` 走的是 `ActivityManagerShellCommand`，它把调用方声明成 **com.android.shell**
+这个包；而 AMS 会校验「调用包必须属于调用 uid」。于是：
+
+- 在模块 App（`u0_a354`）或 SystemUI（`u0_a235`）里跑 `am start` →
+  `Permission Denial: package=com.android.shell does not belong to uid=…`；
+- 只有以 **root** 跑（`su -c am start …`）才放行。
+
+但**启动 Activity 本身不需要 root** —— 任何应用都能启动 exported 的 Activity。
+所以从 v1.6.2 起，模块会把 `am start …`（含 `su -c am start …` 写法）**解析成 Intent**，
+用当前进程的 `Context.startActivity()` 直接交给 AMS：
+
+- 调用方就是当前进程（SystemUI 或模块 App），身份自洽 ✓；
+- **不需要 root**；
+- **不依赖模块 App 在后台** —— 即使模块 App 被强制停止（最坏情况），
+  也会退回到 SystemUI 进程用原生通道把 Activity 拉起来 ✓；
+- 支持 `-n/--component`、`-a/--action`、`-d/--data`、`-t/--type`、`-c/--category`、
+  `-e/--es key value`、`-f flags`、`--user`；解析不了或调用失败时自动回退普通 shell。
+
+> 如果目标 Activity **不是 exported**（没有 intent-filter 且 exported=false），
+> 那还是只能用 root 身份执行 `su -c am start …`。
+
 #### 真机验证过的命令配方（OnePlus PKR110 / ColorOS 16）
 
 ```bash
