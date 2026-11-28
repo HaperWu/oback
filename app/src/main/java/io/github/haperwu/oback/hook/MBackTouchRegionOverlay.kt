@@ -44,17 +44,15 @@ internal object MBackTouchRegionOverlay {
      * @param root 导航栏窗口的根视图
      * @param band 触摸区（导航栏窗口坐标：left, top, right, bottom）
      * @param text 标注文字（例如 "408 × 60 px"）
-     * @param sticky 是否常驻（设置页打开了「常驻显示」）
      */
-    fun show(root: View, band: IntArray, text: String, sticky: Boolean) {
+    fun show(root: View, band: IntArray, text: String) {
         try {
             val view = ensureOverlay(root)
             view.update(band, text)
             view.visibility = View.VISIBLE
+            // 只在调整大小的几秒内显示，随后自动隐藏。
             handler.removeCallbacks(hideRunnable)
-            if (!sticky) {
-                handler.postDelayed(hideRunnable, AUTO_HIDE_MS)
-            }
+            handler.postDelayed(hideRunnable, AUTO_HIDE_MS)
         } catch (t: Throwable) {
             ObLog.w("touch region overlay failed: " + t)
         }

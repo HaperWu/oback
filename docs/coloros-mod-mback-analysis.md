@@ -616,11 +616,13 @@ coloros-mod 的做法是**固定**的三件事：摘 FLAG_SLIPPERY、插 `Gestur
 | 配置 | 含义 | 默认 |
 | --- | --- | --- |
 | `mback_touch_region_width_px` | 触摸区宽度（px），`0` = 手柄宽 + 2×容差 | `0` |
-| `mback_touch_region_height_px` | 触摸区高度（px），`0` = 导航栏窗口高 | `0` |
-| `mback_touch_region_overlay` | 是否常驻显示指示框 | `false` |
+| `mback_touch_region_height_px` | 触摸区高度（px），`0` = 手柄条高 + 2×容差 | `0` |
 
 - 指示框由 `hook/MBackTouchRegionOverlay.kt` 绘制：半透明红填充 + 红描边 + 白色尺寸文字，
   画在导航栏窗口里（`onTouchEvent` 返回 false，不消费任何触摸）。
+- 指示框**只在拖动滑块时出现**（约 4 秒后自动隐藏），不提供常驻开关，避免长期干扰。
+- 「自动」的几何与触摸反馈光晕（`MBackRipple`）完全一致：宽 = 手柄宽 + 2×容差、高 = 手柄条高 + 2×容差，
+  中心点按手柄在窗口内的位置计算（真机自动值 `408 x 60 px`，与触摸反馈光晕同尺寸）。
 - 触摸区以导航栏窗口自身几何居中：`centerX = w/2`、`centerY = h×3/4`
   （手柄的 `getLocationOnScreen` 在 ColorOS 16 上不可靠，实测出现过 `588,0,348,57`）。
 - 真机日志：`touch region overlay refreshed: 500 x 80 px @(290,52) rootScreen=(0,2244) rootSize=1080x132`。

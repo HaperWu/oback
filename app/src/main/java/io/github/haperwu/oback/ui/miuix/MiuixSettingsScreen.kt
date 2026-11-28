@@ -250,12 +250,6 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
                 valueRange = 0f..600f,
                 steps = 29
             )
-            SwitchPreference(
-                checked = state.touchRegionOverlay,
-                onCheckedChange = state::updateTouchRegionOverlay,
-                title = stringResource(R.string.label_touch_region_overlay),
-                summary = stringResource(R.string.hint_touch_region_overlay)
-            )
 
             // ---------------------------------------------------- 其他
             SmallTitle(stringResource(R.string.section_other))

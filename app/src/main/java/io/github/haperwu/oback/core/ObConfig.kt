@@ -121,7 +121,6 @@ object ObConfig {
         KEY_LOG to DEFAULT_LOG,
         KEY_TOUCH_REGION_WIDTH_PX to DEFAULT_TOUCH_REGION_WIDTH_PX,
         KEY_TOUCH_REGION_HEIGHT_PX to DEFAULT_TOUCH_REGION_HEIGHT_PX,
-        KEY_TOUCH_REGION_OVERLAY to DEFAULT_TOUCH_REGION_OVERLAY,
         KEY_KEEP_ALIVE to DEFAULT_KEEP_ALIVE,
         KEY_HIDE_ICON to DEFAULT_HIDE_ICON,
         KEY_CMD_TAP to "",
@@ -159,7 +158,6 @@ object ObConfig {
     const val KEY_TOUCH_REGION_HEIGHT_PX = "mback_touch_region_height_px"
 
     /** 是否常驻显示触摸区指示框（调整大小时也会临时显示）。 */
-    const val KEY_TOUCH_REGION_OVERLAY = "mback_touch_region_overlay"
 
     // ---------------- 保活服务 ----------------
 
@@ -299,7 +297,6 @@ object ObConfig {
     const val DEFAULT_KEEP_ALIVE = true
     const val DEFAULT_TOUCH_REGION_WIDTH_PX = 0
     const val DEFAULT_TOUCH_REGION_HEIGHT_PX = 0
-    const val DEFAULT_TOUCH_REGION_OVERLAY = false
     const val DEFAULT_HIDE_ICON = false
 
     /**

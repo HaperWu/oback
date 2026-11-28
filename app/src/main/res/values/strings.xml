@@ -112,11 +112,9 @@
     <!-- 触摸区大小 -->
     <string name="section_touch_region">触摸区大小</string>
     <string name="label_touch_region_width">触摸区宽度</string>
-    <string name="hint_touch_region_width">「避免触摸穿透」时，导航栏窗口可接收触摸的区域宽度（px）。0 = 自动（跟随手势条宽度）。调整时屏幕上会画出指示框。</string>
+    <string name="hint_touch_region_width">「避免触摸穿透」时，导航栏窗口可接收触摸的区域宽度（px）。0 = 自动（手势条宽度 + 命中区域容差）。拖动滑块时屏幕上会画出指示框。</string>
     <string name="label_touch_region_height">触摸区高度</string>
-    <string name="hint_touch_region_height">触摸区高度（px）。0 = 自动（整个导航栏高度）。</string>
-    <string name="label_touch_region_overlay">常驻显示指示框</string>
-    <string name="hint_touch_region_overlay">一直在系统里显示触摸区指示框，方便确认范围；关闭时只在调整大小的几秒内显示。</string>
+    <string name="hint_touch_region_height">触摸区高度（px）。0 = 自动（手势条高度 + 命中区域容差）。</string>
     <string name="value_auto">自动</string>
     <string name="value_px">%1$d px</string>
 

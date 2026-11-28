@@ -316,14 +316,6 @@ class ObSettingsState(context: Context) {
     )
         private set
 
-    /** 是否常驻显示触摸区指示框。 */
-    var touchRegionOverlay by mutableStateOf(
-        ObConfig.readBool(
-            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
-        )
-    )
-        private set
-
     fun updateTouchRegionWidthPx(value: Int) {
         val clamped = value.coerceAtLeast(0)
         if (touchRegionWidthPx == clamped) return
@@ -338,11 +330,6 @@ class ObSettingsState(context: Context) {
         save { putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, clamped) }
     }
 
-    fun updateTouchRegionOverlay(value: Boolean) {
-        if (touchRegionOverlay == value) return
-        touchRegionOverlay = value
-        save { putBoolean(ObConfig.KEY_TOUCH_REGION_OVERLAY, value) }
-    }
 
     var keepAliveEnabled by mutableStateOf(
         ObConfig.readBool(prefs, ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
@@ -449,9 +436,6 @@ class ObSettingsState(context: Context) {
         touchRegionHeightPx = ObConfig.readInt(
             prefs, ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
         )
-        touchRegionOverlay = ObConfig.readBool(
-            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
-        )
         cmdTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_TAP)
         cmdDoubleTap = ObConfig.readString(prefs, ObConfig.KEY_CMD_DOUBLE_TAP)
         cmdPress = ObConfig.readString(prefs, ObConfig.KEY_CMD_PRESS)
@@ -511,9 +495,6 @@ class ObSettingsState(context: Context) {
             .putBoolean(ObConfig.KEY_KEEP_ALIVE, ObConfig.DEFAULT_KEEP_ALIVE)
             .putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, ObConfig.DEFAULT_TOUCH_REGION_WIDTH_PX)
             .putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX)
-            .putBoolean(
-                ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
-            )
             .apply()
 
         // 重新读回，保证界面与磁盘一致
@@ -572,9 +553,6 @@ class ObSettingsState(context: Context) {
         )
         touchRegionHeightPx = ObConfig.readInt(
             prefs, ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
-        )
-        touchRegionOverlay = ObConfig.readBool(
-            prefs, ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
         )
 
         publish()

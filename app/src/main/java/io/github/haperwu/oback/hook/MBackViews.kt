@@ -125,6 +125,37 @@ internal object MBackViews {
         }
     }
 
+    /**
+     * 「手势条 + 命中区域容差」在 [root] 坐标系里的矩形。
+     *
+     * 与触摸反馈覆盖层（`MBackRipple`）用的是同一套几何：
+     * 宽 = 手柄宽 + 2×容差，高 = 手柄条高（`mHeight`）+ 2×容差，
+     * 中心点按手柄在窗口内的位置计算。
+     *
+     * @return intArrayOf(left, top, right, bottom)，取不到时返回 null
+     */
+    fun handleBandRelativeTo(root: View): IntArray? {
+        val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return null
+        return try {
+            val padding = bandPaddingPx()
+            val barHeight = ObReflect.getIntField(handle, "mHeight") ?: handle.height
+            val handleBottom = ObReflect.getIntField(handle, "mHandleBottom") ?: 0
+            val width = handle.width + padding * 2
+            val height = barHeight + padding * 2
+            val src = IntArray(2)
+            val dst = IntArray(2)
+            handle.getLocationInWindow(src)
+            root.getLocationInWindow(dst)
+            val centerX = (src[0] - dst[0]) + handle.width / 2
+            val centerY = (src[1] - dst[1]) + handle.height - handleBottom - barHeight / 2
+            val left = centerX - width / 2
+            val top = centerY - height / 2
+            intArrayOf(left, top, left + width, top + height)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     /** 手柄宽度（px）；取不到时返回 0。 */
     fun handleWidthPx(): Int {
         val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return 0

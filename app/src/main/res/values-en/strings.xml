@@ -102,11 +102,9 @@
     <!-- Touch region -->
     <string name="section_touch_region">Touch region</string>
     <string name="label_touch_region_width">Touch region width</string>
-    <string name="hint_touch_region_width">Width (px) of the area where the navigation bar window accepts touches when "prevent touch-through" is on. 0 = auto (follows the gesture bar). A frame is drawn on screen while you adjust it.</string>
+    <string name="hint_touch_region_width">Width (px) of the area where the navigation bar window accepts touches when "prevent touch-through" is on. 0 = auto (gesture bar width + hit-area padding). A frame is drawn on screen while you drag the slider.</string>
     <string name="label_touch_region_height">Touch region height</string>
-    <string name="hint_touch_region_height">Height (px) of the touch region. 0 = auto (the whole navigation bar height).</string>
-    <string name="label_touch_region_overlay">Always show the frame</string>
-    <string name="hint_touch_region_overlay">Keep the touch-region frame visible in the system so you can check the range; when off it only shows for a few seconds after you adjust it.</string>
+    <string name="hint_touch_region_height">Height (px) of the touch region. 0 = auto (gesture bar height + hit-area padding).</string>
     <string name="value_auto">Auto</string>
     <string name="value_px">%1$d px</string>
 

@@ -170,7 +170,6 @@ $ADB shell lspctl status                    # 期望 "Modules: N installed, N en
 | `mback_hide_icon_enabled` | 隐藏 OBack 桌面图标 | `false` | 从桌面与应用抽屉里隐藏 OBack 自己的图标（模块照常工作） |
 | `mback_touch_region_width_px` | 触摸区宽度 | `0` 自动 | 「避免触摸穿透」的触摸区宽度（px）。0 = 自动（手势条宽度 + 两侧容差）。见 §5.5 |
 | `mback_touch_region_height_px` | 触摸区高度 | `0` 自动 | 触摸区高度（px）。0 = 自动（整个导航栏高度） |
-| `mback_touch_region_overlay` | 常驻显示指示框 | `false` | 在系统里一直画出触摸区指示框，方便确认范围（见 §5.5） |
 | `oback_theme_style` | 设计风格 | `0` Material 3 | `0` = Material 3（MD3），`1` = Miuix；仅影响设置页外观，见 §5.1 |
 
 > 单击与双击共用一次点按：默认先等待 `mback_double_tap_interval_ms` 确认没有第二下，
@@ -345,14 +344,16 @@ SeekBar 等控件）。OBack 会清掉这两个标志，并把窗口的 `touchab
 
 | 配置 | 含义 |
 | --- | --- |
-| `mback_touch_region_width_px` | 触摸区宽度（px）。`0` = 自动（手势条宽度 + 两侧 `mback_band_padding_dp` 容差） |
-| `mback_touch_region_height_px` | 触摸区高度（px）。`0` = 自动（整个导航栏高度） |
-| `mback_touch_region_overlay` | 是否**常驻**显示指示框 |
+| `mback_touch_region_width_px` | 触摸区宽度（px）。`0` = **自动**（手势条宽度 + 命中区域容差） |
+| `mback_touch_region_height_px` | 触摸区高度（px）。`0` = **自动**（手势条高度 + 命中区域容差） |
 
-- **可视化**：调整宽度/高度时，屏幕上会立刻画出一个红色方框 + 白色文字（例如 `500 x 80 px @(290,52)`），
-  方框就是当前触摸区；在设置页把「常驻显示指示框」打开后，它会一直显示，方便对着调。
-- 触摸区以手势条**水平居中**、贴近导航栏底部为中心计算（`centerX = 窗口宽/2`、`centerY = 窗口高×3/4`）。
-- 真机日志：`touch region overlay refreshed: 500 x 80 px @(290,52) rootScreen=(0,2244) rootSize=1080x132`。
+- **自动**的算法与手势条触摸反馈（白色光晕）完全一致：宽 = 手柄宽 + 2×`mback_band_padding_dp`，
+  高 = 手柄条高（`mHeight`）+ 2×容差，中心点按手柄在窗口内的位置计算。
+  真机实测自动值为 `408 x 60 px`（与手势条触摸反馈白色光晕的尺寸完全一致）。
+- **可视化**：拖动滑块调整大小时，屏幕上会立刻画出一个红色方框 + 白色文字（例如 `820 x 40 px`），
+  方框就是当前触摸区；松手后约 4 秒自动隐藏（没有常驻开关，避免干扰）。
+- 自定义宽/高时，触摸区仍然以手势条为中心（水平居中），只是尺寸变了。
+- 真机日志：`touch region overlay refreshed: 408 x 60 px @(336,72) rootScreen=(0,2244) rootSize=1080x132`。
 - 想要完全恢复 ColorOS 原始行为：关掉「避免触摸穿透」即可（此时宽度/高度设置不生效）。
 
 ### 5.6 备份与还原（JSON）

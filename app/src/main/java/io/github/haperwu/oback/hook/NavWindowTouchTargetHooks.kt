@@ -99,7 +99,7 @@ internal object NavWindowTouchTargetHooks {
         ObSettingsClient.addChangeListener {
             applyToKnownWindows(desiredEnabled())
             // 触摸区大小变了就刷新指示框，让用户在系统里看得见范围。
-            refreshTouchRegionOverlay(transient = true)
+            refreshTouchRegionOverlay()
         }
     }
 
@@ -361,14 +361,17 @@ internal object NavWindowTouchTargetHooks {
             ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, ObConfig.DEFAULT_TOUCH_REGION_HEIGHT_PX
         )
         val padding = MBackViews.bandPaddingPx()
-        val handleWidth = MBackViews.handleWidthPx()
-        val autoWidth = if (handleWidth > 0) handleWidth + padding * 2 else w / 3
+        // 「自动」= 手势条本身 + 两侧命中区域容差（与触摸反馈覆盖层同一套几何）。
+        val auto = MBackViews.handleBandRelativeTo(root)
+        val autoWidth = auto?.let { it[2] - it[0] }
+            ?: (MBackViews.handleWidthPx().takeIf { it > 0 }?.plus(padding * 2) ?: (w / 3))
+        val autoHeight = auto?.let { it[3] - it[1] } ?: (padding * 2 + 12)
         val regionWidth = (if (cfgWidth > 0) cfgWidth else autoWidth).coerceIn(1, w)
-        val regionHeight = (if (cfgHeight > 0) cfgHeight else h).coerceIn(1, h)
+        val regionHeight = (if (cfgHeight > 0) cfgHeight else autoHeight).coerceIn(1, h)
         // 手柄在另一个窗口里，getLocationOnScreen 的结果不可靠；
-        // 手势条本身是水平居中的、贴在导航栏底部，所以直接按导航栏窗口的几何来算。
-        val centerX = w / 2
-        val centerY = (h * 3) / 4
+        // 这里沿用「手势条 + 容差」那套窗口内几何来定中心点。
+        val centerX = auto?.let { (it[0] + it[2]) / 2 } ?: (w / 2)
+        val centerY = auto?.let { (it[1] + it[3]) / 2 } ?: ((h * 3) / 4)
         val left = (centerX - regionWidth / 2).coerceIn(0, (w - regionWidth).coerceAtLeast(0))
         val top = (centerY - regionHeight / 2).coerceIn(0, (h - regionHeight).coerceAtLeast(0))
         return intArrayOf(left, top, left + regionWidth, top + regionHeight)
@@ -379,17 +382,13 @@ internal object NavWindowTouchTargetHooks {
      *
      * @param transient true = 临时显示几秒；false = 按配置决定是否常驻
      */
-    fun refreshTouchRegionOverlay(transient: Boolean) {
+    fun refreshTouchRegionOverlay() {
         try {
             val root = navRoot ?: return
             val band = gestureBand() ?: return
-            // 「常驻显示」由配置决定：开着就一直显示；关着则只在调整后的几秒内显示。
-            val sticky = ObSettingsClient.bool(
-                ObConfig.KEY_TOUCH_REGION_OVERLAY, ObConfig.DEFAULT_TOUCH_REGION_OVERLAY
-            )
             // View 只能在主线程操作，这里切回主线程。
             root.post {
-                MBackTouchRegionOverlay.show(root, band, describeBand(band), sticky)
+                MBackTouchRegionOverlay.show(root, band, describeBand(band))
             }
             val rootPos = IntArray(2)
             root.getLocationOnScreen(rootPos)

@@ -244,12 +244,6 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 onPreview = { state.updateTouchRegionHeightPx(it) },
                 onCommit = { state.updateTouchRegionHeightPx(state.touchRegionHeightPx) }
             )
-            SwitchRow(
-                title = stringResource(R.string.label_touch_region_overlay),
-                summary = stringResource(R.string.hint_touch_region_overlay),
-                checked = state.touchRegionOverlay,
-                onCheckedChange = { state.updateTouchRegionOverlay(it) }
-            )
 
             // ---------------------------------------------------- 其他
             SectionTitle(stringResource(R.string.section_other))
