@@ -250,6 +250,10 @@ cd oback
 > `org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21` + `org.jetbrains.kotlin.plugin.compose:2.4.21`
 > （Miuix 0.9.5-rc01 由 Kotlin 2.4.21 编译，AGP 9.1 内置的 Kotlin 2.2.10 读不到它的元数据）。
 
+> **只有 JRE 没有 JDK 的主机**（部分精简发行版）：用 `./tools/setup_jdk.sh` 准备一份
+> 免 root 的完整 JDK（下载 RPM → 解包到 `/tmp/jdk25root`），脚本结束会打印可直接
+> 使用的 `JAVA_HOME`。
+
 **签名**：发布包默认读取工程根目录的 `signing.properties`（模板见 `signing.properties.example`）：
 
 ```properties
