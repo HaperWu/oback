@@ -368,12 +368,9 @@ internal object NavWindowTouchTargetHooks {
         val autoHeight = auto?.let { it[3] - it[1] } ?: (padding * 2 + 12)
         val regionWidth = (if (cfgWidth > 0) cfgWidth else autoWidth).coerceIn(1, w)
         val regionHeight = (if (cfgHeight > 0) cfgHeight else autoHeight).coerceIn(1, h)
-        // 手柄在另一个窗口里，getLocationOnScreen 的结果不可靠；
-        // 这里沿用「手势条 + 容差」那套窗口内几何来定中心点。
-        val centerX = auto?.let { (it[0] + it[2]) / 2 } ?: (w / 2)
-        val centerY = auto?.let { (it[1] + it[3]) / 2 } ?: ((h * 3) / 4)
-        val left = (centerX - regionWidth / 2).coerceIn(0, (w - regionWidth).coerceAtLeast(0))
-        val top = (centerY - regionHeight / 2).coerceIn(0, (h - regionHeight).coerceAtLeast(0))
+        // 位置固定：始终贴在导航栏窗口的底部中间，滑块只改尺寸、不挪位置。
+        val left = (w / 2 - regionWidth / 2).coerceIn(0, (w - regionWidth).coerceAtLeast(0))
+        val top = (h - regionHeight).coerceIn(0, (h - regionHeight).coerceAtLeast(0))
         return intArrayOf(left, top, left + regionWidth, top + regionHeight)
     }
 
