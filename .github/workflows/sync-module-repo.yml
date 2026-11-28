@@ -48,6 +48,7 @@ jobs:
           export ASSET_NAME
           curl -sL -H "Authorization: token $GH_TOKEN" -o "/tmp/$ASSET_NAME" "https://github.com/$SOURCE_REPO/releases/download/$TAG/$ASSET_NAME"
           SHA=$(sha256sum "/tmp/$ASSET_NAME" | cut -d' ' -f1)
+          export SHA
           echo "   $ASSET_NAME  sha256=$SHA"
 
           echo "== 3. 在模块仓库里找同版本 release（bot 会把 tag 改名成 {versionCode}-{versionName}，所以按资产名/版本号匹配）=="
