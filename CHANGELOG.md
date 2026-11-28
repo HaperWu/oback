@@ -23,6 +23,11 @@
 ### 变更
 
 - 版本号：`versionCode 3 → 4`，`versionName 1.2.0 → 1.3.0`（`module.prop` 同步）。
+- **发布包改用正式自签证书**：新增 `oback-release.jks`（RSA 4096 / SHA384withRSA，
+  Subject `CN=OBack, OU=OBack Project, O=HaperWu, L=Hangzhou, ST=Zhejiang, C=CN`，
+  证书 SHA-256 `a155e336e9987120dfc0302a487e33fe7a5e0e23de8eb65bfefe2beb2b23a390`），
+  release 与 debug 变体统一使用该证书；密钥与 `signing.properties` 不入库。
+  > ⚠️ 签名与之前的 debug 证书包不同，**升级需先卸载旧版**。
 - README 与分析文档更新：水波纹浮层由「未实现」改为「已移植」，
   补充 ColorOS 16 上覆盖层宿主的实测结论。
 
@@ -36,6 +41,10 @@
 - 四类手势全部照常：单击 → `action=BACK kind=0`；按压 250ms → `action=HOME kind=2`；
   长按 900ms → `action=HOME kind=3`；上滑 → `gesture cancelled by swipe`。
 - SystemUI 无崩溃（`logcat -b crash` 无 OBack/SystemUI 记录）。
+- 正式自签证书包同样复测通过：模块在 LSPosed 中正常加载（`OBack loaded: framework=LSPosed
+  version=2.2.1 api=102` + 10 条 `hook ok`），单击 `action=BACK kind=0`、按压 251ms
+  `action=HOME kind=2`、长按 `action=HOME kind=3`、上滑 `gesture cancelled by swipe`，
+  涟漪像素差与 debug 证书包一致（bbox `(36,39,444,96)`、最大通道差 53）。
 
 ## [1.2.0] - 2026-11-28
 

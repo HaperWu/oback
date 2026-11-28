@@ -52,6 +52,11 @@ OBack 让手柄支持更贴近魅族 mBack 的交互：
    ```bash
    adb install -r app/build/outputs/apk/release/app-release.apk
    ```
+   > ⚠️ **从 1.3.0 之前的 debug 证书包升级**：签名不同，必须先
+   > `adb uninstall io.github.haperwu.oback` 再安装；卸载会同时清掉 LSPosed 里该模块的
+   > 「启用状态与作用域」（LSPosed 会在卸载时把模块从 `modules_state`/`scope` 表里摘掉），
+   > 因此装完要**重新在 LSPosed 里勾选一次**（无管理器时按 §3.1 重新写数据库），
+   > 模块设置也会清空，重装后再打开一次设置页即可。
 3. **在 LSPosed 中启用**：
    - 打开 LSPosed 管理器 → 「模块」→ 勾选 **OBack**；
    - 进入 OBack 的作用域设置，勾选 **系统 UI（com.android.systemui）** 与 **系统框架（system）**；
@@ -277,17 +282,38 @@ keyAlias=oback
 keyPassword=***
 ```
 
-自签证书示例：
+### 1.3.0 正式发布包的签名信息
+
+本仓库 Release 里的 `oback-1.3.0-release.apk` 使用**自签证书**签名（不再使用 AGP 的
+`CN=Android Debug` 证书）：
+
+| 项 | 值 |
+|----|----|
+| Subject | `CN=OBack, OU=OBack Project, O=HaperWu, L=Hangzhou, ST=Zhejiang, C=CN` |
+| 算法 | SHA384withRSA / RSA 4096 位 |
+| 有效期 | 10000 天（至 2053 年） |
+| 证书 SHA-256 | `a155e336e9987120dfc0302a487e33fe7a5e0e23de8eb65bfefe2beb2b23a390` |
+| 别名 | `oback` |
+
+> ⚠️ **升级安装**：签名与之前用 debug 证书打出来的包不同，**必须先卸载再装**
+> （`adb uninstall io.github.haperwu.oback`；模块的设置会随之清除，重新打开设置页即可）。
+> 之后再升级请继续使用同一份密钥（本机备份：`~/oback-signing-backup/`），
+> 否则系统会因签名不一致拒绝覆盖安装。
+
+自签证书示例（与上面保持一致）：
 
 ```bash
-keytool -genkeypair -v -keystore oback-release.jks -alias oback \
-        -keyalg RSA -keysize 2048 -validity 10000
+keytool -genkeypair -v -keystore oback-release.jks -storetype PKCS12 -alias oback \
+        -keyalg RSA -keysize 4096 -validity 10000 \
+        -dname "CN=OBack, OU=OBack Project, O=HaperWu, L=Hangzhou, ST=Zhejiang, C=CN"
 ```
 
 未提供 `signing.properties` 时自动回退到 **AGP 内置 debug 证书**（自签证书 CN=Android Debug），
 产出的 release 包**已签名、可直接安装**，但仅适合自测；对外发布请自备签名。
 > ⚠️ 用自签证书覆盖安装 debug 包会因签名不一致失败，需先卸载旧版本
 > （`adb uninstall io.github.haperwu.oback`）再装。
+>
+> `signing.properties` 与 `*.jks` 已被 `.gitignore` 排除，**不要提交到仓库**。
 
 ---
 
