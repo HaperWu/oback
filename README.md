@@ -2,6 +2,8 @@
 
 > ColorOS 手势条「mBack」增强模块 —— 轻触返回、按压/双击回桌面、长按自定义动作。
 > 基于 **Xposed API 102（libxposed）**，**仅面向 ColorOS**。
+>
+> 📦 **已收录于 LSPosed 模块仓库**：<https://modules.lsposed.org/module/io.github.haperwu.oback/>
 
 OBack 复刻了参考工程 `coloros-mod` 的 mBack 实现：接管 ColorOS 系统 UI 里的手势条（导航条手柄），
 把原本「点手柄=返回、往上滑=回桌面」的交互扩展成可配置的四类动作。
