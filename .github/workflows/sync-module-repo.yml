@@ -1,0 +1,118 @@
+name: Sync release to Xposed Module Repository
+
+# 源码仓库一发版，就把 APK 同步到 LSPosed 模块仓库（Xposed-Modules-Repo/<应用ID>）。
+# 模块站点的条目读的是 org 仓库的 release，不是本仓库的 release —— 不同步的话站点永远停在旧版本。
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要同步的源仓库 release tag，例如 v1.4.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync APK + release to module repo
+        env:
+          GH_TOKEN: ${{ secrets.MODULES_REPO_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com"
+          TAG="${RELEASE_TAG:-${DISPATCH_TAG:-}}"
+          [ -n "$TAG" ] || { echo "::error::缺少 tag"; exit 1; }
+          export TAG SOURCE_REPO
+
+          echo "== 1. 读 module.prop，确定应用 ID / 版本 =="
+          MP=$(curl -sL "https://raw.githubusercontent.com/$SOURCE_REPO/$TAG/app/src/main/resources/META-INF/xposed/module.prop")
+          APP_ID=$(printf '%s' "$MP" | sed -n 's/^id=//p' | tr -d '\r')
+          VER=$(printf '%s' "$MP" | sed -n 's/^version=//p' | tr -d '\r')
+          VC=$(printf '%s' "$MP" | sed -n 's/^versionCode=//p' | tr -d '\r')
+          [ -n "$APP_ID" ] || { echo "::error::module.prop 里没有 id"; exit 1; }
+          TARGET="Xposed-Modules-Repo/$APP_ID"
+          export APP_ID VER VC TARGET
+          echo "   APP_ID=$APP_ID  version=$VER  versionCode=$VC  target=$TARGET"
+
+          echo "== 2. 取源 release 的正式 APK =="
+          REL=$(curl -s -H "Authorization: token $GH_TOKEN" "$API/repos/$SOURCE_REPO/releases/tags/$TAG")
+          ASSET_NAME=$(printf '%s' "$REL" | python3 -c "import sys,json;d=json.load(sys.stdin);a=[x for x in d.get('assets',[]) if x['name'].endswith('-release.apk')] or [x for x in d.get('assets',[]) if x['name'].endswith('.apk')];print(a[0]['name'] if a else '')")
+          [ -n "$ASSET_NAME" ] || { echo "::error::release 里没有 apk 资产"; exit 1; }
+          export ASSET_NAME
+          curl -sL -H "Authorization: token $GH_TOKEN" -o "/tmp/$ASSET_NAME" "https://github.com/$SOURCE_REPO/releases/download/$TAG/$ASSET_NAME"
+          SHA=$(sha256sum "/tmp/$ASSET_NAME" | cut -d' ' -f1)
+          echo "   $ASSET_NAME  sha256=$SHA"
+
+          echo "== 3. 在模块仓库里找同版本 release（bot 会把 tag 改名成 {versionCode}-{versionName}，所以按资产名/版本号匹配）=="
+          RID=$(curl -s -H "Authorization: token $GH_TOKEN" "$API/repos/$TARGET/releases?per_page=100" | python3 -c "
+          import sys,json,os
+          asset=os.environ['ASSET_NAME']; ver=os.environ['VER']; tag=os.environ['TAG']
+          rid=''
+          for r in json.load(sys.stdin):
+              names=[a['name'] for a in r.get('assets',[])]
+              title=(r.get('name') or '')
+              if asset in names or title.endswith(ver) or (' '+ver) in title or title.strip()==tag:
+                  rid=str(r['id']); break
+          print(rid)")
+
+          BODY=$(printf '%s' "$REL" | python3 -c "
+          import sys,json,os
+          d=json.load(sys.stdin); ver=os.environ['VER']; vc=os.environ['VC']
+          sha=os.environ['SHA']; asset=os.environ['ASSET_NAME']
+          src=(d.get('body') or '').strip()
+          extra=('\n\n---\n\n### 安装\n1. 下载本页的 \`%s\`\n2. \`adb install -r %s\`\n\n'
+                 '### 校验\n- APK SHA-256: \`%s\`\n- versionCode %s / versionName %s\n\n'
+                 '模块仓库: https://github.com/Xposed-Modules-Repo/%s\n'
+                 '源码: https://github.com/%s\n') % (asset, asset, sha, vc, ver, os.environ['APP_ID'], os.environ['SOURCE_REPO'])
+          print(json.dumps({'tag_name': os.environ['TAG'],
+                            'name': (d.get('name') or os.environ['TAG']),
+                            'body': src+extra, 'draft': False, 'prerelease': False}))" | tr -d '\n')
+
+          if [ -n "$RID" ]; then
+            echo "   已存在 release id=$RID → 删除同名旧资产并替换"
+            curl -s -H "Authorization: token $GH_TOKEN" "$API/repos/$TARGET/releases/$RID/assets" \
+              | python3 -c "
+          import sys,json,os
+          for a in json.load(sys.stdin):
+              if a['name']==os.environ['ASSET_NAME']: print(a['id'])" \
+              | while read -r AID; do [ -n "$AID" ] && curl -s -X DELETE -H "Authorization: token $GH_TOKEN" "$API/repos/$TARGET/releases/assets/$AID"; done
+            curl -s -X PATCH -H "Authorization: token $GH_TOKEN" -H "Content-Type: application/json" -d "$BODY" \
+              "$API/repos/$TARGET/releases/$RID" >/dev/null
+          else
+            echo "   新建 release"
+            RID=$(curl -s -X POST -H "Authorization: token $GH_TOKEN" -H "Content-Type: application/json" -d "$BODY" \
+              "$API/repos/$TARGET/releases" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('id',''))")
+          fi
+          [ -n "$RID" ] || { echo "::error::创建 release 失败"; exit 1; }
+
+          echo "== 4. 上传资产 =="
+          curl -s -X POST -H "Authorization: token $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+            --data-binary "@/tmp/$ASSET_NAME" \
+            "https://uploads.github.com/repos/$TARGET/releases/$RID/assets?name=$ASSET_NAME" \
+            | python3 -c "import sys,json;d=json.load(sys.stdin);print('   asset:',d.get('name'),d.get('size'),d.get('message',''))"
+
+          echo "== 5. 同步模块仓库 README 的版本行与安装文件名 =="
+          python3 - <<'PY' || true
+          import base64,json,os,re,urllib.request
+          api="https://api.github.com"; tok=os.environ["GH_TOKEN"]
+          target=os.environ["TARGET"]; ver=os.environ["VER"]; vc=os.environ["VC"]
+          req=urllib.request.Request(f"{api}/repos/{target}/contents/README.md?ref=main")
+          req.add_header("Authorization", f"Bearer {tok}")
+          d=json.load(urllib.request.urlopen(req))
+          text=base64.b64decode(d["content"]).decode()
+          new=re.sub(r"\| 版本 \|[^|]*（versionCode \d+）\|", f"| 版本 | {ver}（versionCode {vc}） |", text)
+          new=re.sub(r"oback-[0-9.]+-release\.apk", f"oback-{ver}-release.apk", new)
+          if new==text: print("   README 无需改动"); raise SystemExit
+          payload=json.dumps({"message":f"docs: 同步版本到 {ver}","content":base64.b64encode(new.encode()).decode(),"branch":"main","sha":d["sha"]}).encode()
+          r=urllib.request.Request(f"{api}/repos/{target}/contents/README.md", data=payload, method="PUT")
+          r.add_header("Authorization", f"Bearer {tok}"); r.add_header("Content-Type","application/json")
+          json.load(urllib.request.urlopen(r)); print("   README 已更新")
+          PY
+          echo "== 完成：等待 bot 把 tag 改成 {versionCode}-{versionName}，站点 ≤3 个工作日更新 =="
