@@ -119,6 +119,7 @@ object ObConfig {
         KEY_PREVENT_TOUCH_THROUGH to DEFAULT_PREVENT_TOUCH_THROUGH,
         KEY_RIPPLE to DEFAULT_RIPPLE,
         KEY_LOG to DEFAULT_LOG,
+        KEY_OVERLAY_SHOW to DEFAULT_OVERLAY_SHOW,
         KEY_TOUCH_REGION_WIDTH_PX to DEFAULT_TOUCH_REGION_WIDTH_PX,
         KEY_TOUCH_REGION_HEIGHT_PX to DEFAULT_TOUCH_REGION_HEIGHT_PX,
         KEY_KEEP_ALIVE to DEFAULT_KEEP_ALIVE,
@@ -148,6 +149,14 @@ object ObConfig {
      * 0 = 自动：跟随手势条手柄的宽度 + 两侧容差。
      * 非 0 时，触摸区是以手柄为中心、宽度为该值的矩形。
      */
+    /**
+     * 触摸区指示框是否处于「显示中」。
+     *
+     * 设置页拖动滑块时置 true（系统里实时显示红框），松手时置 false（立刻隐藏）。
+     * 这个开关只用于显示控制，不影响触摸区本身的尺寸与位置。
+     */
+    const val KEY_OVERLAY_SHOW = "mback_overlay_show"
+
     const val KEY_TOUCH_REGION_WIDTH_PX = "mback_touch_region_width_px"
 
     /**
@@ -295,6 +304,8 @@ object ObConfig {
     const val DEFAULT_RIPPLE = true
     const val DEFAULT_LOG = false
     const val DEFAULT_KEEP_ALIVE = true
+    const val DEFAULT_OVERLAY_SHOW = false
+
     const val DEFAULT_TOUCH_REGION_WIDTH_PX = 0
     const val DEFAULT_TOUCH_REGION_HEIGHT_PX = 0
     const val DEFAULT_HIDE_ICON = false

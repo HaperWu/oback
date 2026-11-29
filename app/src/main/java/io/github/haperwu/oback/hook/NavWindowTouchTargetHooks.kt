@@ -98,8 +98,13 @@ internal object NavWindowTouchTargetHooks {
     fun startWatcher() {
         ObSettingsClient.addChangeListener {
             applyToKnownWindows(desiredEnabled())
-            // 触摸区大小变了就刷新指示框，让用户在系统里看得见范围。
-            refreshTouchRegionOverlay()
+            // 指示框只在设置页拖动滑块时出现：拖动时标志为 true，松手后为 false，
+            // false 就立刻隐藏，避免平时用机时莫名其妙冒出红框。
+            if (overlayVisible()) {
+                refreshTouchRegionOverlay()
+            } else {
+                MBackTouchRegionOverlay.hide()
+            }
         }
     }
 
@@ -372,6 +377,11 @@ internal object NavWindowTouchTargetHooks {
         val left = (w / 2 - regionWidth / 2).coerceIn(0, (w - regionWidth).coerceAtLeast(0))
         val top = (h - regionHeight).coerceIn(0, (h - regionHeight).coerceAtLeast(0))
         return intArrayOf(left, top, left + regionWidth, top + regionHeight)
+    }
+
+    /** 设置页是否正在拖动触摸区大小（决定指示框显不显示）。 */
+    private fun overlayVisible(): Boolean {
+        return ObSettingsClient.bool(ObConfig.KEY_OVERLAY_SHOW, ObConfig.DEFAULT_OVERLAY_SHOW)
     }
 
     /**

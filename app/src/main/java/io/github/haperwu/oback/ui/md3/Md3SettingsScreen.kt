@@ -227,8 +227,8 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 } else {
                     stringResource(R.string.value_px, state.touchRegionWidthPx)
                 },
-                onPreview = { state.updateTouchRegionWidthPx(it) },
-                onCommit = { state.updateTouchRegionWidthPx(state.touchRegionWidthPx) }
+                onPreview = { state.previewTouchRegionWidthPx(it) },
+                onCommit = { state.commitTouchRegionWidthPx(state.touchRegionWidthPx) }
             )
             SliderRow(
                 title = stringResource(R.string.label_touch_region_height),
@@ -241,8 +241,8 @@ fun Md3SettingsScreen(state: ObSettingsState) {
                 } else {
                     stringResource(R.string.value_px, state.touchRegionHeightPx)
                 },
-                onPreview = { state.updateTouchRegionHeightPx(it) },
-                onCommit = { state.updateTouchRegionHeightPx(state.touchRegionHeightPx) }
+                onPreview = { state.previewTouchRegionHeightPx(it) },
+                onCommit = { state.commitTouchRegionHeightPx(state.touchRegionHeightPx) }
             )
 
             // ---------------------------------------------------- 其他

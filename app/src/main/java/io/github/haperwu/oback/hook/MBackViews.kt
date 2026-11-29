@@ -143,13 +143,18 @@ internal object MBackViews {
     fun handleBandSizePx(): IntArray? {
         val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return null
         val padding = bandPaddingPx()
-        val key = "${System.identityHashCode(handle)}:$padding"
-        cachedBandSize?.let { (cached, cachedKey) ->
-            if (cachedKey == key) return cached
-        }
         return try {
-            val barHeight = ObReflect.getIntField(handle, "mHeight") ?: handle.height
-            val size = intArrayOf(handle.width + padding * 2, barHeight + padding * 2)
+            // 只有真正的手势条手柄才有 mHeight（导航栏容器没有），
+            // 拿不到就说明还没轮到真手柄，这次不测量、也不缓存，下次再测。
+            val barHeight = ObReflect.getIntField(handle, "mHeight")?.takeIf { it > 0 } ?: return null
+            val handleWidth = handle.width
+            if (handleWidth <= 0) return null
+            // 键里带上实测尺寸：手柄尺寸变了才重新测量，否则一直沿用同一份结果。
+            val key = "${System.identityHashCode(handle)}:$padding:$handleWidth:$barHeight"
+            cachedBandSize?.let { (cached, cachedKey) ->
+                if (cachedKey == key) return cached
+            }
+            val size = intArrayOf(handleWidth + padding * 2, barHeight + padding * 2)
             cachedBandSize = size to key
             size
         } catch (t: Throwable) {

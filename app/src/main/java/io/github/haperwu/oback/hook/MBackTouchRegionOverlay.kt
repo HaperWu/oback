@@ -58,10 +58,15 @@ internal object MBackTouchRegionOverlay {
         }
     }
 
-    /** 隐藏指示框。 */
+    /**
+     * 隐藏指示框。
+     *
+     * 可能在配置线程被调用，View 的可见性必须在主线程改，
+     * 所以统一 post 到主线程执行（否则会被 ViewRootImpl 拒绝）。
+     */
     fun hide() {
         handler.removeCallbacks(hideRunnable)
-        runCatching { overlay?.visibility = View.INVISIBLE }
+        handler.post(hideRunnable)
     }
 
     private fun ensureOverlay(root: View): RegionOverlayView {

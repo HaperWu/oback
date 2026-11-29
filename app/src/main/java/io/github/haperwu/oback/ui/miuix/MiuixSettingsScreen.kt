@@ -224,8 +224,8 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             SmallTitle(stringResource(R.string.section_touch_region))
             SliderPreference(
                 value = state.touchRegionWidthPx.toFloat(),
-                onValueChange = { state.updateTouchRegionWidthPx(it.roundToInt()) },
-                onValueChangeFinished = { state.updateTouchRegionWidthPx(state.touchRegionWidthPx) },
+                onValueChange = { state.previewTouchRegionWidthPx(it.roundToInt()) },
+                onValueChangeFinished = { state.commitTouchRegionWidthPx(state.touchRegionWidthPx) },
                 title = stringResource(R.string.label_touch_region_width),
                 summary = stringResource(R.string.hint_touch_region_width),
                 valueText = if (state.touchRegionWidthPx == 0) {
@@ -238,8 +238,8 @@ fun MiuixSettingsScreen(state: ObSettingsState) {
             )
             SliderPreference(
                 value = state.touchRegionHeightPx.toFloat(),
-                onValueChange = { state.updateTouchRegionHeightPx(it.roundToInt()) },
-                onValueChangeFinished = { state.updateTouchRegionHeightPx(state.touchRegionHeightPx) },
+                onValueChange = { state.previewTouchRegionHeightPx(it.roundToInt()) },
+                onValueChangeFinished = { state.commitTouchRegionHeightPx(state.touchRegionHeightPx) },
                 title = stringResource(R.string.label_touch_region_height),
                 summary = stringResource(R.string.hint_touch_region_height),
                 valueText = if (state.touchRegionHeightPx == 0) {

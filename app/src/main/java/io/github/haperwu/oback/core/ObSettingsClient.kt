@@ -176,7 +176,11 @@ internal object ObSettingsClient {
                     } else {
                         null
                     }
-                    map[key] = if (!text.isNullOrEmpty()) text else number
+                    // 按配置项的声明类型取值：字符串项即使为空也要保留成字符串，
+                    // 否则会与「框架远端偏好」通道的 Boolean / 0-1 Int 混型，
+                    // 导致每 5 秒轮询都被误判成「配置变了」。
+                    val expectString = ObConfig.DEFAULTS[key] is String
+                    map[key] = if (expectString) (text ?: "") else number
                 }
                 applyValues(map, "provider")
             }

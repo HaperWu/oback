@@ -316,18 +316,44 @@ class ObSettingsState(context: Context) {
     )
         private set
 
-    fun updateTouchRegionWidthPx(value: Int) {
+    /** 拖动过程中：写入新宽度并让系统里显示触摸区指示框。 */
+    fun previewTouchRegionWidthPx(value: Int) {
         val clamped = value.coerceAtLeast(0)
-        if (touchRegionWidthPx == clamped) return
         touchRegionWidthPx = clamped
-        save { putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, clamped) }
+        save {
+            putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, clamped)
+            putBoolean(ObConfig.KEY_OVERLAY_SHOW, true)
+        }
     }
 
-    fun updateTouchRegionHeightPx(value: Int) {
+    /** 松手：提交宽度并立刻隐藏指示框。 */
+    fun commitTouchRegionWidthPx(value: Int) {
         val clamped = value.coerceAtLeast(0)
-        if (touchRegionHeightPx == clamped) return
+        touchRegionWidthPx = clamped
+        save {
+            putInt(ObConfig.KEY_TOUCH_REGION_WIDTH_PX, clamped)
+            putBoolean(ObConfig.KEY_OVERLAY_SHOW, false)
+        }
+    }
+
+    /** 拖动过程中：写入新高度并让系统里显示触摸区指示框。 */
+    fun previewTouchRegionHeightPx(value: Int) {
+        val clamped = value.coerceAtLeast(0)
         touchRegionHeightPx = clamped
-        save { putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, clamped) }
+        save {
+            putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, clamped)
+            putBoolean(ObConfig.KEY_OVERLAY_SHOW, true)
+        }
+    }
+
+    /** 松手：提交高度并立刻隐藏指示框。 */
+    fun commitTouchRegionHeightPx(value: Int) {
+        val clamped = value.coerceAtLeast(0)
+        touchRegionHeightPx = clamped
+        save {
+            putInt(ObConfig.KEY_TOUCH_REGION_HEIGHT_PX, clamped)
+            putBoolean(ObConfig.KEY_OVERLAY_SHOW, false)
+        }
     }
 
 
