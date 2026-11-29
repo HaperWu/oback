@@ -1,7 +1,7 @@
 id=io.github.haperwu.oback
 name=OBack
-version=1.7.2
-versionCode=12
+version=1.7.3
+versionCode=13
 author=haperwu
 description=ColorOS 手势条增强模块（mBack 复刻）：轻触/双击/按压/长按可配置动作、触摸反馈、避免触摸穿透（触摸区可调 + 指示框）、自定义 Shell（三种执行身份）、启动应用、备份还原、MD3/Miuix 双主题
 minApiVersion=102

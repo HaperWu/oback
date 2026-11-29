@@ -190,7 +190,7 @@ internal object ObSettingsClient {
 
     private fun applyValues(map: Map<String, Any>, source: String) {
         if (map.isEmpty()) return
-        val changed = values.size != map.size || map.any { (key, value) -> values[key] != value }
+        val changed = hasChanged(map)
         values.clear()
         values.putAll(map)
         loaded = true
@@ -208,6 +208,28 @@ internal object ObSettingsClient {
         } else {
             ObLog.v("settings reloaded from $source: " + map.size + " keys")
         }
+    }
+
+    /**
+     * 判断配置是否真的变了。
+     *
+     * 不同通道返回的类型不一样：框架远端偏好给的是 Boolean，ContentProvider 给的是 0/1 的 Int。
+     * 直接用 `!=` 比较会让两种类型来回顶替，导致每 5 秒轮询都被当成「配置变了」，
+     * 连带把监听者（触摸区指示框等）反复唤醒。这里做一次语义归一化再比较。
+     */
+    private fun hasChanged(map: Map<String, Any>): Boolean {
+        if (values.size != map.size) return true
+        for ((key, value) in map) {
+            if (!sameValue(values[key], value)) return true
+        }
+        return false
+    }
+
+    private fun sameValue(old: Any?, new: Any?): Boolean {
+        if (old == null || new == null) return old == new
+        if (old is Boolean && new is Number) return (if (old) 1 else 0) == new.toInt()
+        if (new is Boolean && old is Number) return (if (new) 1 else 0) == old.toInt()
+        return old == new
     }
 
     /** 注册设置变化回调。 */

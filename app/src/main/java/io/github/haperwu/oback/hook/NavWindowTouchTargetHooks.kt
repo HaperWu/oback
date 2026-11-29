@@ -362,10 +362,10 @@ internal object NavWindowTouchTargetHooks {
         )
         val padding = MBackViews.bandPaddingPx()
         // 「自动」= 手势条本身 + 两侧命中区域容差（与触摸反馈覆盖层同一套几何）。
-        val auto = MBackViews.handleBandRelativeTo(root)
-        val autoWidth = auto?.let { it[2] - it[0] }
+        val auto = MBackViews.handleBandSizePx()
+        val autoWidth = auto?.get(0)
             ?: (MBackViews.handleWidthPx().takeIf { it > 0 }?.plus(padding * 2) ?: (w / 3))
-        val autoHeight = auto?.let { it[3] - it[1] } ?: (padding * 2 + 12)
+        val autoHeight = auto?.get(1) ?: (padding * 2 + 12)
         val regionWidth = (if (cfgWidth > 0) cfgWidth else autoWidth).coerceIn(1, w)
         val regionHeight = (if (cfgHeight > 0) cfgHeight else autoHeight).coerceIn(1, h)
         // 位置固定：始终贴在导航栏窗口的底部中间，滑块只改尺寸、不挪位置。

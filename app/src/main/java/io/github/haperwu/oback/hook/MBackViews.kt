@@ -134,27 +134,31 @@ internal object MBackViews {
      *
      * @return intArrayOf(left, top, right, bottom)，取不到时返回 null
      */
-    fun handleBandRelativeTo(root: View): IntArray? {
+    /**
+     * 手势条「本体 + 命中区域容差」的尺寸（px）：[宽, 高]。
+     *
+     * 手柄在运行期不会换，尺寸量一次就固定下来（缓存），不再反复测量；
+     * 只有手柄实例被换掉或命中区域容差变化时才重新测量。
+     */
+    fun handleBandSizePx(): IntArray? {
         val handle = cachedHandle?.takeIf { it.isAttachedToWindow } ?: return null
+        val padding = bandPaddingPx()
+        val key = "${System.identityHashCode(handle)}:$padding"
+        cachedBandSize?.let { (cached, cachedKey) ->
+            if (cachedKey == key) return cached
+        }
         return try {
-            val padding = bandPaddingPx()
             val barHeight = ObReflect.getIntField(handle, "mHeight") ?: handle.height
-            val handleBottom = ObReflect.getIntField(handle, "mHandleBottom") ?: 0
-            val width = handle.width + padding * 2
-            val height = barHeight + padding * 2
-            val src = IntArray(2)
-            val dst = IntArray(2)
-            handle.getLocationInWindow(src)
-            root.getLocationInWindow(dst)
-            val centerX = (src[0] - dst[0]) + handle.width / 2
-            val centerY = (src[1] - dst[1]) + handle.height - handleBottom - barHeight / 2
-            val left = centerX - width / 2
-            val top = centerY - height / 2
-            intArrayOf(left, top, left + width, top + height)
+            val size = intArrayOf(handle.width + padding * 2, barHeight + padding * 2)
+            cachedBandSize = size to key
+            size
         } catch (t: Throwable) {
             null
         }
     }
+
+    @Volatile
+    private var cachedBandSize: Pair<IntArray, String>? = null
 
     /** 手柄宽度（px）；取不到时返回 0。 */
     fun handleWidthPx(): Int {
